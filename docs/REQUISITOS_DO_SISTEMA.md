@@ -8,7 +8,7 @@
 | Inteligência artificial | Ollama disponível em `localhost:11434` e `llama3.2:3b` instalado separadamente | Mesmo requisito |
 | Persistência | Permissão de escrita na raiz do projeto | Permissão de escrita ao lado de `ATRIOS.exe` |
 | Entrada por voz | Microfone habilitado e internet para transcrição | Mesmo requisito |
-| Resposta falada | Saída de áudio e voz SAPI disponíveis | Mesmo requisito |
+| Resposta falada | Saída de áudio, internet para Edge TTS e voz SAPI instalada para síntese offline | Mesmo requisito |
 | Office e VS Code | Instalação necessária para os respectivos comandos de abertura | Mesmo requisito |
 
 O texto e os comandos locais permanecem disponíveis sem microfone ou Ollama. A internet é necessária para baixar dependências e modelo, transcrever áudio e abrir pesquisas online. A geração de respostas acontece no serviço Ollama local.

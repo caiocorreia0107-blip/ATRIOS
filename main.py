@@ -25,7 +25,7 @@ class Atrios:
 
     def __init__(self):
         self.nome = "ÁTRIOS"
-        self.versao = "1.0.1"
+        self.versao = "1.0.2"
 
     def executar(self):
         from PySide6.QtCore import QTimer
@@ -39,6 +39,7 @@ class Atrios:
         app = QApplication(argumentos)
         app.setApplicationName(self.nome)
         app.setApplicationVersion(self.versao)
+        app.setProperty("verificarInicializacao", verificar)
         app.setWindowIcon(QIcon(str(ICONE)))
         splash = QSplashScreen(self.desenhar_splash())
         splash.show()
@@ -55,6 +56,8 @@ class Atrios:
                     if app.windowIcon().isNull():
                         raise RuntimeError("O ícone do ÁTRIOS não foi carregado.")
                     QTimer.singleShot(0, self.janela.close)
+                else:
+                    self.janela.reproduzir_resposta(self.janela.saudacao())
             except Exception:
                 import traceback
 

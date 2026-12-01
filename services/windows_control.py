@@ -7,6 +7,7 @@ from pathlib import Path
 from urllib.parse import urlencode
 
 from PySide6.QtCore import QStandardPaths
+import psutil
 
 logger = logging.getLogger(__name__)
 
@@ -55,7 +56,7 @@ class ControleWindows:
                 destino = QStandardPaths.writableLocation(local)
                 if not destino or not Path(destino).is_dir():
                     return f"O Windows não encontrou a pasta {nome}."
-                return self._abrir(destino, f"Solicitei a abertura da pasta {nome}.")
+                return self._abrir(destino, f"da pasta {nome}")
 
             programa = alvo.removeprefix("microsoft ")
             if programa in ("vs code", "vscode"):
@@ -65,7 +66,7 @@ class ControleWindows:
                 destino = self._localizar_programa(executavel)
                 if destino is None:
                     return f"{nome} não foi encontrado neste computador."
-                return self._abrir(str(destino), f"Solicitei a abertura de {nome}.")
+                return self._abrir(str(destino), f"de {nome}", nome, {executavel.casefold()})
 
             aplicativo = APLICATIVOS.get(alvo)
             if aplicativo is None:
@@ -73,7 +74,11 @@ class ControleWindows:
             destino, nome = aplicativo
             if destino.endswith(".exe"):
                 destino = str(Path(os.environ.get("SystemRoot", r"C:\Windows")) / destino)
-            return self._abrir(destino, f"Solicitei ao Windows a abertura de {nome}.")
+                processos = {Path(destino).name.casefold()}
+                if alvo == "calculadora":
+                    processos.add("calculatorapp.exe")
+                return self._abrir(destino, f"de {nome}", nome, processos)
+            return self._abrir(destino, f"de {nome}")
 
         pesquisa = re.fullmatch(
             r"(?:(?:pode|quero)\s+)?(?:pesquise|pesquisa|pesquisar|busque|buscar|procure|procurar)\s+"
@@ -87,7 +92,7 @@ class ControleWindows:
                 if confirmar_pesquisa is None or not confirmar_pesquisa(consulta):
                     return "Pesquisa cancelada."
                 url = "https://www.google.com/search?" + urlencode({"q": consulta})
-                return self._abrir(url, "Abri a pesquisa no navegador padrão.")
+                return self._abrir(url, "da pesquisa no navegador padrão")
         if comando in ("pesquise", "pesquisar", "busque", "buscar") or pesquisa:
             return "Diga o que você quer pesquisar na internet."
         return None
@@ -122,10 +127,20 @@ class ControleWindows:
                     return caminho
         return None
 
-    def _abrir(self, destino, confirmacao):
+    def _abrir(self, destino, descricao, nome=None, processos=None):
         try:
             os.startfile(destino)
         except OSError:
             logger.exception("Falha ao abrir um destino permitido no Windows")
             return "O Windows não conseguiu abrir o destino solicitado."
-        return confirmacao
+        if processos:
+            try:
+                ativo = any(
+                    (p.info["name"] or "").casefold() in processos
+                    for p in psutil.process_iter(["name"], ad_value="")
+                )
+                if ativo:
+                    return f"O processo de {nome} está ativo."
+            except (OSError, psutil.Error):
+                logger.debug("Não foi possível confirmar o processo", exc_info=True)
+        return f"O Windows aceitou a solicitação de abertura {descricao}. Ainda não confirmei a janela."

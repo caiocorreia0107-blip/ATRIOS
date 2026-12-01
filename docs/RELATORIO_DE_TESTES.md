@@ -1,5 +1,28 @@
 # Relatório de testes do ÁTRIOS
 
+## Validação final da versão 1.0.2
+
+| Verificação | Resultado observado |
+| --- | --- |
+| Personalidade | Saudação por faixa horária, tratamento padrão e personalizado e resposta à ativação foram verificados. O Ollama real reconheceu a identidade do ÁTRIOS em uma resposta |
+| Voz neural | O Edge TTS gerou áudio real com `pt-BR-AntonioNeural`, ritmo −8%, tom −15 Hz e volume nominal de 100%. O Windows reproduziu o MP3 |
+| Voz offline | Uma falha simulada no Edge acionou a reprodução pelo SAPI real |
+| Reconhecimento | A captura real do microfone foi validada com transcrição simulada. Em um teste separado, o Google reconheceu “Que horas são” a partir de áudio sintético em português |
+| Data e hora | Cinco perguntas, com e sem acentos, retornaram valores compatíveis com o relógio do Windows sem consultar o Ollama |
+| Memória | Um banco temporário no esquema legado preservou conversa, tarefa e preferências após a inclusão dos novos ajustes. `PRAGMA integrity_check` retornou `ok` |
+| Windows | O comando da Calculadora foi acionado e seu processo observado. A tentativa de abrir um executável fora da lista foi rejeitada. Os demais aplicativos não foram abertos individualmente nesta rodada |
+| Inicialização e encerramento | O executável empacotado abriu e encerrou com código 0. O pacote inclui Edge TTS, seus certificados HTTPS e os recursos essenciais de áudio |
+
+A captura de uma fala humana e sua transcrição pelo Google em uma única sessão, assim como a execução em outro computador Windows, ainda não foram validadas.
+
+## Compilação 1.0.1 com personalidade e voz neural
+
+- A voz `pt-BR-AntonioNeural` sintetizou uma frase fictícia com ritmo −8%, tom −15 Hz e volume nominal de 100%. O Windows reproduziu o MP3. O catálogo consultado retornou Antonio como voz masculina em português brasileiro.
+- Uma falha simulada do Edge acionou o SAPI real. A despedida pelo SAPI e o encerramento da thread passaram. Uma transferência neural pendente simulada também foi cancelada na saída.
+- O painel salvou tratamentos personalizados e preservou as preferências e registros em banco temporário. Foram verificadas saudação por horário, ativação por transcrição simulada, consulta local ao relógio e alertas sustentados sem repetição.
+- A verificação de automações testou lançamento e observação de processo simulados. A integração com Ollama foi testada com uma requisição inspecionada e com uma resposta do serviço local real.
+- O novo executável incluiu Edge TTS e certificados HTTPS e passou no teste automatizado de abertura e encerramento. A voz online foi exercitada a partir do código-fonte.
+
 ## Correção 1.0.1
 
 - Nove variações de perguntas sobre data ou hora, incluindo “Quantas horas são?”, passaram com relógio controlado. Cada resposta foi exibida no chat, encaminhada à síntese e resolvida sem chamar o Ollama. A rota de voz também foi exercitada com uma transcrição simulada.

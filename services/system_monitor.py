@@ -51,6 +51,14 @@ class MonitorSistema:
         )
         return f"Bateria em {bateria.percent:.0f}%, {energia}."
 
+    def desempenho(self):
+        cpu = self.obter_cpu()
+        ram = self.obter_memoria()
+        resumo = f"CPU em {cpu:.0f}% e memória em {ram:.0f}%."
+        if max(cpu, ram) >= 90:
+            return resumo + " Vale revisar os aplicativos em segundo plano."
+        return resumo + " A leitura atual está abaixo do limiar de alerta."
+
     def resumo(self):
         return " ".join((
             self.nome_computador(), self.sistema_operacional(), self.processador(),

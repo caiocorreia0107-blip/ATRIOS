@@ -2,7 +2,7 @@
 
 ## Instalar e abrir
 
-**Pacote Windows.** Extraia `ATRIOS-1.0.1-Windows.zip` para uma pasta gravável. Abra `ATRIOS.exe` dentro de `ATRIOS` e mantenha a pasta `_internal` com o executável.
+**Pacote Windows.** Extraia `ATRIOS-1.0.2-Windows.zip` para uma pasta gravável. Abra `ATRIOS.exe` dentro de `ATRIOS` e mantenha a pasta `_internal` com o executável. Para transferir seus dados de outra versão, siga o [procedimento de atualização](../README.md#atualizar-sem-perder-os-dados) antes da primeira abertura.
 
 **Código-fonte.** Com Python 3.14 instalado, execute `INSTALAR_ATRIOS.bat` e depois `INICIAR_ATRIOS.bat`.
 
@@ -20,6 +20,7 @@ No chat, digite a mensagem e pressione **Enter** ou clique em **Enviar**. Para f
 | `Abra a calculadora` | “Átrios, abra a calculadora” | Abre o aplicativo autorizado |
 | `Abra Downloads` | “Átrios, abra Downloads” | Abre a pasta da conta do Windows |
 | `Qual é o nível de bateria?` | “Átrios, qual é o nível de bateria?” | Informa a bateria, se disponível |
+| `Como está o desempenho?` | “Átrios, como está o desempenho?” | Consulta CPU e memória e sinaliza uso elevado |
 | `Meu nome é Ana` | “Átrios, meu nome é Ana” | Registra o nome para saudações |
 | `Prefiro chá` | “Átrios, prefiro chá” | Registra uma preferência |
 | `Lembre que a matrícula vence em abril` | “Átrios, lembre que a matrícula vence em abril” | Registra uma informação importante |
@@ -32,7 +33,7 @@ Outros comandos úteis incluem `Mostre minhas anotações`, `Liste minhas prefer
 
 ## Histórico e configurações
 
-- **Configurações** ajusta nome, ativação das respostas faladas, volume e velocidade. O microfone continua disponível com respostas faladas desligadas.
+- **Configurações** ajusta nome, forma de tratamento, ativação da voz, volume, ritmo e tonalidade neural. O modo Edge usa `pt-BR-AntonioNeural` e envia à Microsoft o texto a sintetizar. Selecione **Windows SAPI · offline** para síntese local e ajuste a velocidade SAPI separadamente. O microfone continua disponível com respostas faladas desligadas.
 - **Histórico** mostra até cem interações com o Ollama. **Limpar histórico** pede confirmação e preserva o perfil e os registros pessoais.
 - **Sobre** identifica a versão e as tecnologias.
 - Lembretes aparecem no chat com o aplicativo aberto. Se vencerem enquanto o ÁTRIOS estiver fechado, aparecem na próxima abertura.

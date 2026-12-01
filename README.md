@@ -1,4 +1,4 @@
-# ÁTRIOS 1.0.1
+# ÁTRIOS 1.0.2
 
 O ÁTRIOS é um assistente pessoal acadêmico para Windows. Combina comandos locais, organização pessoal e conversas com IA em uma interface PySide6 que aceita texto e voz. Comandos autorizados, tarefas e lembretes funcionam sem o Ollama. Perguntas abertas usam o modelo local `llama3.2:3b`.
 
@@ -15,13 +15,13 @@ O ÁTRIOS é um assistente pessoal acadêmico para Windows. Combina comandos loc
 
 ## Tecnologias e arquitetura
 
-A aplicação usa Python 3.14, PySide6 e SQLite. O monitoramento usa psutil. O sounddevice captura o áudio, o SpeechRecognition envia o áudio ao serviço Google para transcrição e o pyttsx3 fala por meio do SAPI do Windows. O PyInstaller gera a distribuição em pasta.
+A aplicação usa Python 3.14, PySide6 e SQLite. O monitoramento usa psutil. O sounddevice captura o áudio, e o SpeechRecognition envia o áudio ao Google para transcrição. A voz usa Edge TTS, com pyttsx3 e SAPI do Windows como alternativa local. O PyInstaller gera a distribuição em pasta.
 
 A interface encaminha os comandos conhecidos aos módulos locais e envia perguntas abertas à API do Ollama. O SQLite separa o histórico de IA das configurações e dos registros pessoais. Workers de áudio e IA entregam resultados à thread principal, que atualiza a interface. O reconhecimento facial tem um contrato preparado e permanece desativado, sem testes com webcam.
 
 ## Executar no Windows
 
-Para usar a distribuição, extraia `ATRIOS-1.0.1-Windows.zip` e abra `ATRIOS\ATRIOS.exe` em uma pasta com permissão de escrita, mantendo a pasta `_internal`. Para trabalhar com o código-fonte, use `ATRIOS-1.0.1-Codigo-Fonte.zip`, que contém a documentação e os scripts de instalação.
+Para usar a versão 1.0.2, extraia `ATRIOS-1.0.2-Windows.zip` e abra `ATRIOS\ATRIOS.exe` em uma pasta com permissão de escrita, mantendo a pasta `_internal`. O pacote `ATRIOS-1.0.2-Codigo-Fonte.zip` contém o código, a documentação e os scripts de instalação.
 
 Instale o Python 3.14 com o inicializador `py` e o [Ollama para Windows](https://ollama.com/download/windows). Dê dois cliques em `INSTALAR_ATRIOS.bat` para preparar o ambiente e baixar o modelo. Depois, abra pelo `INICIAR_ATRIOS.bat`.
 
@@ -45,9 +45,11 @@ Se já tiver o ambiente `venv`, reaproveite-o. O Ollama precisa estar em execuç
 - Os indicadores mostram quando o microfone está escutando, quando o ÁTRIOS está processando uma pergunta ou falando e se o Ollama está disponível. O estado **Modelo ausente** indica que o serviço responde, mas ainda precisa do `llama3.2:3b`.
 - O painel mostra data, hora, CPU, RAM e armazenamento. O núcleo geométrico reage à espera, à escuta, ao processamento e à fala. Em janelas estreitas, o painel e o chat se empilham.
 - O chat marca a hora das mensagens e formata o Markdown do Ollama, incluindo listas, negrito e código. Os novos registros do histórico incluem data e hora. Registros de versões anteriores aparecem com o conteúdo original.
-- A síntese de voz usa as vozes instaladas no Windows. A transcrição usa o serviço Google por meio do SpeechRecognition e envia o áudio capturado enquanto o microfone está ativo. Ela precisa de internet.
+- A síntese neural usa `pt-BR-AntonioNeural` por padrão, com ritmo de −8%, tonalidade de −15 Hz e volume de 100% em perfis novos. O Edge TTS precisa de internet e envia o texto falado à Microsoft. Escolha **Windows SAPI · offline** em **Configurações** para voz local. O SAPI também é acionado automaticamente se o modo neural falhar.
+- A transcrição usa o serviço Google por meio do SpeechRecognition e envia o áudio capturado enquanto o microfone está ativo. Ela precisa de internet.
 - O Ollama gera respostas localmente em português brasileiro. As conversas com o modelo são gravadas em `atrios.db`, na pasta do projeto. As dez interações mais recentes fornecem contexto às novas perguntas. **Limpar histórico** apaga as mensagens da tela e os registros do banco após confirmação.
-- **Histórico** abre as últimas 100 interações com o Ollama, inclusive de sessões anteriores. **Configurações** salva nome, volume, velocidade e ativação das respostas faladas. Desligar a fala mantém as respostas escritas e a opção de usar o microfone. **Sobre** mostra a versão e as tecnologias do projeto.
+- **Histórico** abre as últimas 100 interações com o Ollama, inclusive de sessões anteriores. **Configurações** salva a forma de tratamento (inicialmente “senhor”), o motor de voz, o ritmo, a tonalidade e o volume. A velocidade SAPI continua disponível separadamente. **Sobre** mostra a versão e as tecnologias.
+- O ÁTRIOS cumprimenta de acordo com a hora local. Use “Como está o desempenho?” para consultar CPU e RAM. O chat também avisa quando uma dessas métricas permanece acima do limiar configurado no código, com intervalo para evitar repetições.
 
 ## Assistente pessoal
 
@@ -82,9 +84,11 @@ Perfil, preferências, informações, anotações, tarefas e lembretes ficam em 
 
 O aplicativo reconhece os comandos localmente e só abre os destinos cadastrados. A pesquisa envia o texto como parâmetro de uma URL fixa. As respostas do modelo aparecem no chat e podem ser lidas em voz alta.
 
+Ao abrir um aplicativo, o ÁTRIOS distingue um processo observado de uma solicitação aceita pelo Windows. A aceitação por si só não comprova que uma janela abriu ou que uma página carregou.
+
 Instalações portáteis ou em diretórios personalizados dependem de registro no Windows para serem localizadas. Notificações com o aplicativo fechado e interpretação de datas livres, como “na próxima terça”, ficam para uma etapa futura.
 
-A transcrição do Google ao vivo e a execução em outro computador Windows ainda não foram validadas. A síntese de voz e a captura foram testadas com os dispositivos reais da máquina de desenvolvimento. O modelo e o Ollama precisam estar disponíveis separadamente nos dois formatos de entrega.
+A transcrição do Google foi validada com áudio sintético, e a captura foi testada separadamente com microfone real e transcrição simulada. O fluxo completo com fala humana e a execução em outro computador Windows ainda não foram validados. O modelo e o Ollama precisam estar disponíveis separadamente nos dois formatos de entrega.
 
 ## Gerar a distribuição para Windows
 
@@ -97,7 +101,15 @@ Com as dependências do aplicativo já instaladas, execute:
 
 Distribua a pasta inteira `dist\ATRIOS`, incluindo `_internal`, e abra `ATRIOS.exe` em uma pasta com permissão de escrita. O Ollama e o modelo `llama3.2:3b` são instalados separadamente. A [documentação oficial do PyInstaller](https://pyinstaller.org/en/stable/spec-files.html) descreve o empacotamento em pasta usado pelo projeto.
 
-O executável guarda `atrios.db` ao lado de `ATRIOS.exe`. Para continuar usando os dados da versão em código-fonte, feche as duas versões e copie o banco existente para a pasta da distribuição. Faça uma cópia de segurança do banco antes de atualizar ou substituir a pasta distribuída.
+### Atualizar sem perder os dados
+
+O executável guarda `atrios.db` ao lado de `ATRIOS.exe`. Na versão em código-fonte, o banco fica na raiz do projeto.
+
+1. Feche as duas versões e faça uma cópia de segurança do banco da versão anterior.
+2. Extraia a versão 1.0.2 em uma pasta separada. Antes de abri-la, copie o banco antigo para a pasta que contém o novo executável, ou para a raiz da nova cópia do código-fonte.
+3. Abra a 1.0.2 e confira o histórico, as tarefas e as preferências. Se a pasta de destino já tiver um banco com dados, preserve os dois arquivos antes de substituir qualquer um.
+
+A versão 1.0.2 reutiliza o esquema SQLite anterior e grava as novas preferências nas mesmas tabelas. Os ZIPs oficiais vêm sem banco.
 
 Para verificar a inicialização do pacote, execute `Start-Process .\dist\ATRIOS\ATRIOS.exe -ArgumentList "--verificar-inicializacao" -Wait -PassThru` no PowerShell. O ÁTRIOS abre e fecha sozinho. O código de saída é `0` quando a inicialização e o encerramento são concluídos.
 

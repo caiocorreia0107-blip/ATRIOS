@@ -14,7 +14,7 @@ flowchart LR
     W --> UI
     DB --> UI
     IA --> UI
-    UI -->|"Quando habilitado"| TTS["pyttsx3 · SAPI"]
+    UI -->|"Quando habilitado"| TTS["Edge TTS · SAPI offline"]
 ```
 
 ## Mapa dos módulos
@@ -26,10 +26,11 @@ flowchart LR
 | `interface/animation.py` | Núcleo geométrico que reage a espera, escuta, processamento e fala |
 | `core/intelligence.py` | Consulta de disponibilidade, contexto e comunicação HTTP com Ollama |
 | `core/memory.py` | SQLite, migração de horário, perfil, registros pessoais e consultas |
+| `core/personality.py` | Tratamento padrão, saudação por horário e mensagem de falha de conexão |
 | `services/windows_control.py` | Comandos autorizados, resolução de aplicativos e pastas e pesquisa confirmada |
 | `services/system_monitor.py` | CPU, memória, armazenamento, sistema operacional, nome do computador e bateria |
 | `services/speech.py` | Captura cancelável, transcrição em português e palavra de ativação |
-| `services/voice.py` | Fila de falas, SAPI e liberação de objetos COM na thread de voz |
+| `services/voice.py` | Fila de falas, Edge TTS, reprodução MP3 e fallback SAPI na thread de voz |
 | `services/face_recognition.py` | Configuração desativada e contrato de integração futura |
 | `ATRIOS.spec` | Empacotamento para Windows com recursos e bibliotecas |
 

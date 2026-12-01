@@ -14,15 +14,16 @@ from PySide6.QtWidgets import (
     QHBoxLayout, QLabel, QPushButton,
     QLineEdit, QTextEdit, QProgressBar, QMessageBox, QApplication,
     QCheckBox, QDialog, QDialogButtonBox, QFormLayout, QSpinBox,
-    QBoxLayout, QFrame, QGridLayout, QLayout
+    QBoxLayout, QFrame, QGridLayout, QLayout, QComboBox
 )
 
 from core.intelligence import InteligenciaAtrios
+from core.personality import falha_ia, saudacao_por_hora, tratamento_preferido
 from interface.animation import NucleoAtrios
 from services.face_recognition import CONFIGURACAO_FACIAL
 from services.speech import EscutaAtrios
 from services.system_monitor import MonitorSistema
-from services.voice import VozAtrios
+from services.voice import VOZ_NEURAL, VozAtrios
 from services.windows_control import ControleWindows, normalizar_comando
 
 logger = logging.getLogger(__name__)
@@ -96,6 +97,8 @@ class JanelaPrincipal(QMainWindow):
         self.verificando_ollama = False
         self.encerrando = threading.Event()
         self.resultados = queue.SimpleQueue()
+        self.alertas_desempenho = {"CPU": (None, float("-inf")), "memória": (None, float("-inf"))}
+        self.saudacao_inicial = self.saudacao(self.preferencias.get("nome", ""))
 
         self.setWindowTitle("ÁTRIOS | Central de Inteligência")
         self.setMinimumSize(620, 620)
@@ -143,7 +146,7 @@ class JanelaPrincipal(QMainWindow):
         titulo = QLabel("ÁTRIOS")
         titulo.setObjectName("titulo")
         cabecalho.addWidget(titulo)
-        versao = QLabel(QApplication.applicationVersion() or "1.0.1")
+        versao = QLabel(QApplication.applicationVersion() or "1.0.2")
         versao.setObjectName("versao")
         cabecalho.addWidget(versao)
         cabecalho.addStretch()
@@ -245,9 +248,7 @@ class JanelaPrincipal(QMainWindow):
         self.conversa.setMinimumHeight(120)
         self.conversa.document().setDocumentMargin(11)
         chat.addWidget(self.conversa, 1)
-        nome = self.preferencias.get("nome")
-        saudacao = f"Olá, {nome}. " if nome else ""
-        self.adicionar_conversa("ÁTRIOS", saudacao + "Central de operações disponível.")
+        self.adicionar_conversa("ÁTRIOS", self.saudacao_inicial)
 
         entrada_layout = QHBoxLayout()
         self.entrada = QLineEdit()
@@ -283,10 +284,13 @@ class JanelaPrincipal(QMainWindow):
         super().resizeEvent(event)
 
     def atualizar_sistema(self):
-        self.barra_cpu.setValue(int(self.monitor.obter_cpu()))
-        self.barra_ram.setValue(int(self.monitor.obter_memoria()))
+        cpu = self.monitor.obter_cpu()
+        ram = self.monitor.obter_memoria()
+        self.barra_cpu.setValue(int(cpu))
+        self.barra_ram.setValue(int(ram))
         self.relogio.setText(datetime.now().strftime("%d/%m/%Y  ·  %H:%M:%S"))
         agora = monotonic()
+        self.verificar_alertas(cpu, ram, agora)
         if agora - self.ultimo_disco < 15:
             return
         self.ultimo_disco = agora
@@ -299,6 +303,21 @@ class JanelaPrincipal(QMainWindow):
         except OSError:
             self.barra_disco.reset()
             self.armazenamento.setText("Armazenamento indisponível")
+
+    def verificar_alertas(self, cpu, ram, agora):
+        for metrica, uso in (("CPU", cpu), ("memória", ram)):
+            inicio, ultimo = self.alertas_desempenho[metrica]
+            if uso < 90:
+                inicio = None
+            elif inicio is None:
+                inicio = agora
+            elif agora - inicio >= 30 and ultimo < inicio and agora - ultimo >= 300:
+                ultimo = agora
+                self.adicionar_conversa(
+                    "ÁTRIOS", f"Uso de {metrica} sustentado em {uso:.0f}%, {self.tratamento()}. "
+                    "Vale revisar os aplicativos em segundo plano.",
+                )
+            self.alertas_desempenho[metrica] = (inicio, ultimo)
 
     def alternar_microfone(self):
         self.microfone_ativo = not self.microfone_ativo
@@ -404,7 +423,7 @@ class JanelaPrincipal(QMainWindow):
         comando = self.escuta.detectar_ativacao(mensagem)
         if comando == "ATIVAR":
             self.aguardando_comando = True
-            self.exibir_resposta("Estou ouvindo. Como posso ajudar?")
+            self.exibir_resposta(f"Às suas ordens, {self.tratamento()}.")
         elif comando:
             self.tratar_mensagem(comando)
         else:
@@ -420,6 +439,20 @@ class JanelaPrincipal(QMainWindow):
 
     def exibir_resposta(self, resposta, *, fala=None, markdown=False):
         self.adicionar_conversa("ÁTRIOS", resposta, markdown=markdown)
+        if markdown:
+            fala = QTextDocumentFragment.fromMarkdown(resposta, MARKDOWN).toPlainText()
+        self.reproduzir_resposta(fala or resposta)
+
+    def tratamento(self):
+        return tratamento_preferido(self.preferencias)
+
+    def saudacao(self, nome=""):
+        contato = self.tratamento()
+        if nome and nome.casefold() != contato.casefold():
+            contato = f"{contato} {nome}"
+        return f"{saudacao_por_hora(datetime.now().hour)}, {contato}. Estou à sua disposição."
+
+    def reproduzir_resposta(self, fala):
         if self.preferencias.get("voz_ativa", "1") != "1":
             self.atualizar_estado()
             return
@@ -427,12 +460,13 @@ class JanelaPrincipal(QMainWindow):
         self.falas_pendentes += 1
         self.timer_resultados.start()
         fila = self.resultados
-        if markdown:
-            fala = QTextDocumentFragment.fromMarkdown(resposta, MARKDOWN).toPlainText()
         self.voz.falar(
-            fala or resposta, lambda erro: fila.put(("voz", (erro,))),
+            fala, lambda erro: fila.put(("voz", (erro,))),
             volume=self.valor_voz("volume", 100, 0, 100) / 100,
             velocidade=self.valor_voz("velocidade", 165, 80, 300),
+            modo=self.preferencias.get("motor_voz", "edge"),
+            ritmo=self.valor_voz("ritmo_neural", -8, -50, 50),
+            tom=self.valor_voz("tom_neural", -15, -100, 100),
         )
         self.atualizar_estado()
 
@@ -448,6 +482,8 @@ class JanelaPrincipal(QMainWindow):
         formulario = QFormLayout(painel)
         nome = QLineEdit(self.nome_usuario())
         nome.setMaxLength(80)
+        tratamento = QLineEdit(self.tratamento())
+        tratamento.setMaxLength(40)
         voz_ativa = QCheckBox("Ativar respostas faladas")
         voz_ativa.setChecked(self.preferencias.get("voz_ativa", "1") == "1")
         volume = QSpinBox()
@@ -458,10 +494,36 @@ class JanelaPrincipal(QMainWindow):
         velocidade.setRange(80, 300)
         velocidade.setSuffix(" palavras/min")
         velocidade.setValue(self.valor_voz("velocidade", 165, 80, 300))
+        motor = QComboBox()
+        motor.addItem("Edge TTS · neural online", "edge")
+        motor.addItem("Windows SAPI · offline", "sapi")
+        motor.setCurrentIndex(1 if self.preferencias.get("motor_voz") == "sapi" else 0)
+        voz = QLabel(VOZ_NEURAL)
+        ritmo = QSpinBox()
+        ritmo.setRange(-50, 50)
+        ritmo.setSuffix(" %")
+        ritmo.setValue(self.valor_voz("ritmo_neural", -8, -50, 50))
+        tom = QSpinBox()
+        tom.setRange(-100, 100)
+        tom.setSuffix(" Hz")
+        tom.setValue(self.valor_voz("tom_neural", -15, -100, 100))
+        for campo in (voz, ritmo, tom):
+            campo.setEnabled(motor.currentData() == "edge")
+            motor.currentIndexChanged.connect(
+                lambda _, controle=campo: controle.setEnabled(motor.currentData() == "edge")
+            )
+        privacidade = QLabel("No modo Edge, o texto falado é enviado à Microsoft. Use SAPI para síntese local.")
+        privacidade.setWordWrap(True)
         formulario.addRow("Nome", nome)
+        formulario.addRow("Forma de tratamento", tratamento)
         formulario.addRow(voz_ativa)
+        formulario.addRow("Motor de voz", motor)
+        formulario.addRow(privacidade)
+        formulario.addRow("Voz neural", voz)
         formulario.addRow("Volume", volume)
-        formulario.addRow("Velocidade", velocidade)
+        formulario.addRow("Ritmo neural", ritmo)
+        formulario.addRow("Tonalidade neural", tom)
+        formulario.addRow("Velocidade SAPI", velocidade)
         botoes = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
         botoes.button(QDialogButtonBox.StandardButton.Save).setText("Salvar")
         botoes.button(QDialogButtonBox.StandardButton.Cancel).setText("Cancelar")
@@ -474,6 +536,9 @@ class JanelaPrincipal(QMainWindow):
         valores = {
             "nome": nome.text().strip(), "voz_ativa": str(int(voz_ativa.isChecked())),
             "volume": str(volume.value()), "velocidade": str(velocidade.value()),
+            "tratamento": tratamento_preferido({"tratamento": tratamento.text()}),
+            "motor_voz": motor.currentData(),
+            "ritmo_neural": str(ritmo.value()), "tom_neural": str(tom.value()),
         }
         try:
             self.inteligencia.memoria.salvar_configuracoes(valores)
@@ -523,7 +588,7 @@ class JanelaPrincipal(QMainWindow):
         with self.pausar_escuta_para_dialogo():
             QMessageBox.about(
                 self, "Sobre o ÁTRIOS",
-                f"ÁTRIOS {QApplication.applicationVersion() or '1.0.1'}\n"
+                f"ÁTRIOS {QApplication.applicationVersion() or '1.0.2'}\n"
                 "Assistente pessoal para Windows desenvolvido como projeto acadêmico.\n\n"
                 "Interface PySide6 · Ollama (llama3.2:3b) · Memória SQLite",
             )
@@ -589,7 +654,9 @@ class JanelaPrincipal(QMainWindow):
         normalizado = normalizar_comando(mensagem)
         resposta = self.consultar_relogio(normalizado)
         if resposta is not None:
-            self.exibir_resposta(resposta)
+            tratamento = self.tratamento()
+            vocativo = tratamento[:1].upper() + tratamento[1:]
+            self.exibir_resposta(f"{vocativo}, {resposta[:1].lower()}{resposta[1:]}")
             return
         try:
             resposta = self.inteligencia.memoria.tratar_comando_pessoal(
@@ -599,12 +666,18 @@ class JanelaPrincipal(QMainWindow):
             logger.exception("Falha ao acessar os dados pessoais")
             resposta = "Não consegui acessar seus dados pessoais. Tente novamente."
         if resposta is not None:
-            fala = "Mostrei seus registros na tela." if "\n" in resposta else None
+            if "\n" in resposta:
+                resposta = f"Seus registros, {self.tratamento()}:\n{resposta}"
+                fala = f"Deixei os registros na tela, {self.tratamento()}."
+            else:
+                fala = None
             self.exibir_resposta(resposta, fala=fala)
             return
 
         resposta = self.windows.executar(mensagem, self.confirmar_pesquisa)
         if resposta is not None:
+            if resposta.endswith("."):
+                resposta = f"{resposta[:-1]}, {self.tratamento()}."
             self.exibir_resposta(resposta)
             return
 
@@ -627,6 +700,11 @@ class JanelaPrincipal(QMainWindow):
             "quanto espaco em disco tenho": self.monitor.disco,
             "informacoes do sistema": self.monitor.resumo,
             "informacoes do computador": self.monitor.resumo,
+            "desempenho": self.monitor.desempenho,
+            "desempenho do computador": self.monitor.desempenho,
+            "como esta o desempenho": self.monitor.desempenho,
+            "como esta o desempenho do computador": self.monitor.desempenho,
+            "tem algum problema de desempenho": self.monitor.desempenho,
             "bateria": self.monitor.bateria,
             "nivel de bateria": self.monitor.bateria,
             "nivel da bateria": self.monitor.bateria,
@@ -636,25 +714,25 @@ class JanelaPrincipal(QMainWindow):
 
         if consulta in informacoes:
             try:
-                resposta = informacoes[consulta]()
+                leitura = informacoes[consulta]()
+                resposta = f"Confira a leitura do Windows, {self.tratamento()}. {leitura}"
             except OSError:
                 logger.exception("Falha ao consultar informações do computador")
-                resposta = "Não consegui consultar essa informação do computador."
+                resposta = f"Não consegui consultar essa informação do computador, {self.tratamento()}."
         elif normalizado in ("quem e voce", "quem voce e", "qual e o seu nome",
                              "qual seu nome", "qual e seu nome", "seu nome", "como voce se chama"):
-            resposta = "Meu nome é Átrios, seu assistente virtual."
+            resposta = f"Sou o ÁTRIOS, seu assistente digital, {self.tratamento()}."
         elif normalizado in ("ola", "oi", "bom dia", "boa tarde", "boa noite"):
-            nome = self.nome_usuario()
-            resposta = f"Olá, {nome}. Como posso ajudar?" if nome else "Olá! Eu sou o Átrios. Como posso ajudar?"
+            resposta = self.saudacao(self.nome_usuario())
         elif normalizado == "tudo bem":
-            resposta = "Todos os meus sistemas estão operacionais."
+            resposta = f"Estou à disposição, {self.tratamento()}. O painel mostra as leituras atuais."
         else:
             self.cancelar_escuta()
             self.definir_processamento(True)
             self.atualizar_estado()
             self.timer_resultados.start()
             threading.Thread(
-                target=self.processar_ia, args=(mensagem,), daemon=True
+                target=self.processar_ia, args=(mensagem, self.tratamento()), daemon=True
             ).start()
             return
         self.exibir_resposta(resposta)
@@ -710,12 +788,12 @@ class JanelaPrincipal(QMainWindow):
             self.conversa.clear()
             self.adicionar_conversa("ÁTRIOS", "Histórico limpo.")
 
-    def processar_ia(self, mensagem):
+    def processar_ia(self, mensagem, tratamento):
         try:
-            resposta = self.inteligencia.responder(mensagem)
+            resposta = self.inteligencia.responder(mensagem, tratamento=tratamento)
         except Exception:
             logger.exception("Falha no processamento da mensagem")
-            resposta = "Não consegui processar sua mensagem. Tente novamente."
+            resposta = falha_ia(tratamento)
         if not self.encerrando.is_set():
             self.resultados.put(("ia", (resposta,)))
 
@@ -758,7 +836,16 @@ class JanelaPrincipal(QMainWindow):
             self.timer_resultados.stop()
             self.nucleo.timer.stop()
             self.cancelar_escuta()
-            self.voz.fechar()
+            despedida = None
+            if not QApplication.instance().property("verificarInicializacao"):
+                texto = f"Encerrando a central. Até breve, {self.tratamento()}."
+                self.adicionar_conversa("ÁTRIOS", texto)
+                if self.preferencias.get("voz_ativa", "1") == "1":
+                    despedida = (
+                        texto, self.valor_voz("volume", 100, 0, 100) / 100,
+                        self.valor_voz("velocidade", 165, 80, 300),
+                    )
+            self.voz.fechar(despedida)
         if not self.audio_encerrado():
             self.setEnabled(False)
             if not self.timer_encerramento.isActive():

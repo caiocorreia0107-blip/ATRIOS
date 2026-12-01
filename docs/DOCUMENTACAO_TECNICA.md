@@ -1,4 +1,4 @@
-# Documentação técnica do ÁTRIOS 1.0.1
+# Documentação técnica do ÁTRIOS 1.0.2
 
 O ÁTRIOS é um assistente pessoal de desktop para Windows. Recebe texto e áudio, atende operações locais por regras explícitas e encaminha perguntas abertas a um modelo de linguagem executado no computador.
 
@@ -10,7 +10,7 @@ O ÁTRIOS é um assistente pessoal de desktop para Windows. Recebe texto e áudi
 | Inteligência artificial | Ollama em `localhost:11434` com `llama3.2:3b` |
 | Persistência | SQLite pela biblioteca padrão do Python |
 | Entrada de voz | PortAudio via sounddevice e transcrição em `pt-BR` pelo serviço Google via SpeechRecognition |
-| Resposta falada | pyttsx3, SAPI do Windows e comtypes |
+| Resposta falada | Edge TTS com `pt-BR-AntonioNeural` e reprodução MP3 pelo Windows. Alternativa local com pyttsx3, SAPI e comtypes |
 | Monitoramento | psutil, APIs do Python e Registro do Windows |
 | Distribuição | PyInstaller em modo pasta e atalhos `.bat` para o código-fonte |
 
@@ -21,6 +21,12 @@ O ÁTRIOS é um assistente pessoal de desktop para Windows. Recebe texto e áudi
 3. Perguntas abertas seguem para `/api/chat`. A requisição contém instruções em português brasileiro, data e hora locais no envio com deslocamento UTC, até dez interações recentes e a mensagem atual. O prompt instrui o modelo a usar somente a referência temporal fornecida. A geração usa temperatura `0.3`, limite `num_predict` de `160` e resposta sem streaming.
 4. A resposta válida é registrada no SQLite quando a gravação está disponível. O chat apresenta Markdown com o parser do Qt e bloqueia o carregamento de recursos externos. A síntese recebe uma versão em texto se estiver habilitada.
 5. A consulta a `/api/tags` distingue Ollama disponível, serviço indisponível e modelo ausente.
+
+O prompt pede respostas naturais e concisas, humor discreto quando apropriado, sugestões úteis e transparência sobre o que não foi verificado. O vocativo é configurável e começa como “senhor”. A saudação usa a hora local do Windows.
+
+O painel amostra CPU e RAM a cada segundo. Um valor igual ou superior a 90% por 30 segundos gera aviso no chat. Um episódio contínuo gera um aviso por métrica, e novos avisos da mesma métrica têm intervalo mínimo de cinco minutos.
+
+A integração usa os controles de ritmo, volume e tom documentados pelo projeto Edge TTS. [Documentação do Edge TTS](https://github.com/rany2/edge-tts).
 
 ## Persistência
 
@@ -36,6 +42,7 @@ Nos lembretes, `prazo` guarda o instante Unix do agendamento, em segundos, e `co
 
 - O controle do Windows usa destinos permitidos definidos no código. O texto gerado pelo modelo vai para o chat e, conforme configuração, para voz.
 - Pesquisas enviam o termo ao Google após confirmação. A transcrição envia áudio capturado enquanto o microfone está ativo. As perguntas ao Ollama seguem para o serviço local.
+- O Edge TTS envia o texto falado à Microsoft. O áudio neural fica em arquivo temporário e é removido ao fim da reprodução ou cancelamento. Quando a síntese neural está indisponível, o SAPI usa a voz instalada no Windows.
 - `atrios.db` deve permanecer fora da publicação. O arquivo fica na raiz do código-fonte ou ao lado de `ATRIOS.exe`.
 - O `faulthandler` registra falhas nativas em `%LOCALAPPDATA%\Atrios\diagnostico-nativo.log` quando esse local está disponível.
 - O reconhecimento facial tem configuração desativada e um contrato que recebe imagem RGB. A versão entregue não captura imagens e não foi validada com webcam.
