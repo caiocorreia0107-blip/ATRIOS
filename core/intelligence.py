@@ -4,6 +4,7 @@ import logging
 import sqlite3
 import urllib.error
 import urllib.request
+from datetime import datetime
 
 from core.memory import MemoriaAtrios
 
@@ -36,6 +37,7 @@ class InteligenciaAtrios:
             historico = []
 
         try:
+            agora = datetime.now().astimezone()
             mensagens = [
                 {
                     "role": "system",
@@ -46,7 +48,10 @@ class InteligenciaAtrios:
                         "frases quando bastarem. Use termos técnicos quando ajudarem. "
                         "Considere o histórico para manter o contexto. Diga quando "
                         "não souber. Nunca afirme que executou ações no computador: "
-                        "o aplicativo trata os comandos do Windows separadamente."
+                        "o aplicativo trata os comandos do Windows separadamente. "
+                        f"Data e hora locais do Windows no envio: {agora:%d/%m/%Y %H:%M:%S %z}. "
+                        "Use exclusivamente essa referência para data e hora atuais. "
+                        "Ela representa o instante do envio."
                     )
                 }
             ]

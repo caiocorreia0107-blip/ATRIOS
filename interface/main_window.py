@@ -143,7 +143,7 @@ class JanelaPrincipal(QMainWindow):
         titulo = QLabel("ÁTRIOS")
         titulo.setObjectName("titulo")
         cabecalho.addWidget(titulo)
-        versao = QLabel("1.0")
+        versao = QLabel(QApplication.applicationVersion() or "1.0.1")
         versao.setObjectName("versao")
         cabecalho.addWidget(versao)
         cabecalho.addStretch()
@@ -523,7 +523,8 @@ class JanelaPrincipal(QMainWindow):
         with self.pausar_escuta_para_dialogo():
             QMessageBox.about(
                 self, "Sobre o ÁTRIOS",
-                "ÁTRIOS 1.0\nAssistente pessoal para Windows desenvolvido como projeto acadêmico.\n\n"
+                f"ÁTRIOS {QApplication.applicationVersion() or '1.0.1'}\n"
+                "Assistente pessoal para Windows desenvolvido como projeto acadêmico.\n\n"
                 "Interface PySide6 · Ollama (llama3.2:3b) · Memória SQLite",
             )
 
@@ -554,9 +555,42 @@ class JanelaPrincipal(QMainWindow):
             self.aguardando_comando = False
             self.tratar_mensagem(mensagem)
 
+    @staticmethod
+    def consultar_relogio(comando):
+        consulta = comando.replace(",", " ").split()
+        consulta = " ".join(consulta)
+        consulta = re.sub(r"^(?:por favor )?(?:(?:pode )?(?:me )?(?:dizer|diga|informe|mostre) )?", "", consulta)
+        consulta = re.sub(r"(?: por favor)$", "", consulta)
+        consulta = re.sub(r"(?: (?:agora|no windows|no computador))+$", "", consulta)
+        horario = re.fullmatch(
+            r"(?:quantas horas sao|que horas sao|que hora e|qual(?: e)? (?:a hora|o horario)"
+            r"|as horas|horas|hora atual|horario atual)(?: (?:locais?|de agora))?", consulta
+        )
+        data = re.fullmatch(
+            r"(?:que dia (?:e )?hoje|qual(?: e)? (?:a data|o dia)(?: de hoje)?"
+            r"|(?:a )?data (?:atual|de hoje)|data|dia de hoje)", consulta
+        )
+        ambos = re.fullmatch(
+            r"(?:(?:qual(?: e)? )?a )?(?:data e hora|hora e data)(?: (?:atuais|locais|de hoje))?", consulta
+        )
+        if not (horario or data or ambos):
+            return None
+        agora = datetime.now()
+        hora_formatada = agora.strftime("%H horas e %M minutos")
+        if horario:
+            return f"Agora são {hora_formatada}."
+        semana = ("segunda-feira", "terça-feira", "quarta-feira", "quinta-feira",
+                  "sexta-feira", "sábado", "domingo")
+        resposta = f"Hoje é {semana[agora.weekday()]}, {agora:%d/%m/%Y}."
+        return f"{resposta} Agora são {hora_formatada}." if ambos else resposta
+
     def tratar_mensagem(self, mensagem):
         self.adicionar_conversa("VOCÊ", mensagem)
         normalizado = normalizar_comando(mensagem)
+        resposta = self.consultar_relogio(normalizado)
+        if resposta is not None:
+            self.exibir_resposta(resposta)
+            return
         try:
             resposta = self.inteligencia.memoria.tratar_comando_pessoal(
                 mensagem, normalizado, datetime.now(),
@@ -609,9 +643,6 @@ class JanelaPrincipal(QMainWindow):
         elif normalizado in ("quem e voce", "quem voce e", "qual e o seu nome",
                              "qual seu nome", "qual e seu nome", "seu nome", "como voce se chama"):
             resposta = "Meu nome é Átrios, seu assistente virtual."
-        elif normalizado in ("que horas sao", "qual e a hora", "qual a hora",
-                             "me diga as horas", "diga as horas", "horario atual", "horas"):
-            resposta = "Agora são " + datetime.now().strftime("%H horas e %M minutos")
         elif normalizado in ("ola", "oi", "bom dia", "boa tarde", "boa noite"):
             nome = self.nome_usuario()
             resposta = f"Olá, {nome}. Como posso ajudar?" if nome else "Olá! Eu sou o Átrios. Como posso ajudar?"

@@ -1,4 +1,4 @@
-# ÁTRIOS 1.0
+# ÁTRIOS 1.0.1
 
 O ÁTRIOS é um assistente pessoal acadêmico para Windows. Combina comandos locais, organização pessoal e conversas com IA em uma interface PySide6 que aceita texto e voz. Comandos autorizados, tarefas e lembretes funcionam sem o Ollama. Perguntas abertas usam o modelo local `llama3.2:3b`.
 
@@ -21,7 +21,7 @@ A interface encaminha os comandos conhecidos aos módulos locais e envia pergunt
 
 ## Executar no Windows
 
-Para usar a distribuição, extraia `ATRIOS-1.0-Windows.zip` e abra `ATRIOS\ATRIOS.exe` em uma pasta com permissão de escrita, mantendo a pasta `_internal`. Para trabalhar com o código-fonte, use `ATRIOS-1.0-Codigo-Fonte.zip`, que contém a documentação e os scripts de instalação.
+Para usar a distribuição, extraia `ATRIOS-1.0.1-Windows.zip` e abra `ATRIOS\ATRIOS.exe` em uma pasta com permissão de escrita, mantendo a pasta `_internal`. Para trabalhar com o código-fonte, use `ATRIOS-1.0.1-Codigo-Fonte.zip`, que contém a documentação e os scripts de instalação.
 
 Instale o Python 3.14 com o inicializador `py` e o [Ollama para Windows](https://ollama.com/download/windows). Dê dois cliques em `INSTALAR_ATRIOS.bat` para preparar o ambiente e baixar o modelo. Depois, abra pelo `INICIAR_ATRIOS.bat`.
 
@@ -40,7 +40,7 @@ Se já tiver o ambiente `venv`, reaproveite-o. O Ollama precisa estar em execuç
 
 ## Usar
 
-- Digite uma pergunta e pressione **Enter** ou clique em **Enviar**. Horário, CPU e RAM são respondidos diretamente pelo aplicativo.
+- Digite uma pergunta e pressione **Enter** ou clique em **Enviar**. Perguntas como “Quantas horas são?”, “Qual a data de hoje?” e “Que dia é hoje?” consultam diretamente o relógio do Windows. Funcionam sem o Ollama.
 - Clique em **Microfone** e diga **“Átrios, que horas são?”**. Também é possível dizer apenas **“Átrios”** e aguardar a confirmação antes de falar.
 - Os indicadores mostram quando o microfone está escutando, quando o ÁTRIOS está processando uma pergunta ou falando e se o Ollama está disponível. O estado **Modelo ausente** indica que o serviço responde, mas ainda precisa do `llama3.2:3b`.
 - O painel mostra data, hora, CPU, RAM e armazenamento. O núcleo geométrico reage à espera, à escuta, ao processamento e à fala. Em janelas estreitas, o painel e o chat se empilham.

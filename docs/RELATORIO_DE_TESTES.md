@@ -1,4 +1,11 @@
-# Relatório de testes do ÁTRIOS 1.0
+# Relatório de testes do ÁTRIOS
+
+## Correção 1.0.1
+
+- Nove variações de perguntas sobre data ou hora, incluindo “Quantas horas são?”, passaram com relógio controlado. Cada resposta foi exibida no chat, encaminhada à síntese e resolvida sem chamar o Ollama. A rota de voz também foi exercitada com uma transcrição simulada.
+- Uma pergunta de horário com o relógio real do Windows foi exibida no chat e reproduzida com SAPI. Perguntas sobre duração e datas históricas ficaram fora do roteamento local.
+- A requisição ao Ollama foi inspecionada com HTTP simulado e continha data, hora e deslocamento UTC no contexto. O perfil no SQLite temporário foi preservado.
+- O executável 1.0.1 abriu e encerrou com código 0 em teste automatizado no Windows de desenvolvimento.
 
 ## Resultados observados durante o desenvolvimento
 

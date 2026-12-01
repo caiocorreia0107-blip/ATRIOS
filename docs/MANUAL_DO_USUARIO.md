@@ -2,7 +2,7 @@
 
 ## Instalar e abrir
 
-**Pacote Windows.** Extraia `ATRIOS-1.0-Windows.zip` para uma pasta gravável. Abra `ATRIOS.exe` dentro de `ATRIOS` e mantenha a pasta `_internal` com o executável.
+**Pacote Windows.** Extraia `ATRIOS-1.0.1-Windows.zip` para uma pasta gravável. Abra `ATRIOS.exe` dentro de `ATRIOS` e mantenha a pasta `_internal` com o executável.
 
 **Código-fonte.** Com Python 3.14 instalado, execute `INSTALAR_ATRIOS.bat` e depois `INICIAR_ATRIOS.bat`.
 
@@ -15,6 +15,8 @@ No chat, digite a mensagem e pressione **Enter** ou clique em **Enviar**. Para f
 | Texto no chat | Exemplo por voz | Resultado |
 | --- | --- | --- |
 | `Que horas são?` | “Átrios, que horas são?” | Informa a hora do sistema |
+| `Quantas horas sao?` | “Átrios, quantas horas são?” | Informa a hora do Windows, inclusive com a pergunta sem acentos |
+| `Qual a data de hoje?` | “Átrios, que dia é hoje?” | Informa a data e o dia da semana do Windows |
 | `Abra a calculadora` | “Átrios, abra a calculadora” | Abre o aplicativo autorizado |
 | `Abra Downloads` | “Átrios, abra Downloads” | Abre a pasta da conta do Windows |
 | `Qual é o nível de bateria?` | “Átrios, qual é o nível de bateria?” | Informa a bateria, se disponível |

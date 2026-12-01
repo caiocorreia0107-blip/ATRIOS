@@ -1,4 +1,4 @@
-# Documentação técnica do ÁTRIOS 1.0
+# Documentação técnica do ÁTRIOS 1.0.1
 
 O ÁTRIOS é um assistente pessoal de desktop para Windows. Recebe texto e áudio, atende operações locais por regras explícitas e encaminha perguntas abertas a um modelo de linguagem executado no computador.
 
@@ -17,8 +17,8 @@ O ÁTRIOS é um assistente pessoal de desktop para Windows. Recebe texto e áudi
 ## Processamento
 
 1. O texto vem do chat ou da transcrição. Com o microfone ativo, a palavra “Átrios” pode preceder o comando ou habilitar a próxima fala reconhecida.
-2. O roteamento tenta primeiro as regras de assistente pessoal e Windows. Itens como “Abra a calculadora”, “Liste minhas tarefas” e “Que horas são?” são tratados localmente.
-3. Perguntas abertas, como “Explique em uma frase o que é SQLite”, seguem para `/api/chat`. A requisição contém instruções de personalidade em português brasileiro, até dez interações recentes em ordem cronológica e a mensagem atual. A geração usa temperatura `0.3`, limite `num_predict` de `160` e resposta sem streaming.
+2. O roteamento intercepta perguntas diretas sobre a hora e a data atuais, com ou sem acentos, e consulta `datetime.now()` no Windows. A resposta vai para o chat e para a síntese quando habilitada. Depois, o roteamento verifica as outras regras de assistente pessoal e Windows.
+3. Perguntas abertas seguem para `/api/chat`. A requisição contém instruções em português brasileiro, data e hora locais no envio com deslocamento UTC, até dez interações recentes e a mensagem atual. O prompt instrui o modelo a usar somente a referência temporal fornecida. A geração usa temperatura `0.3`, limite `num_predict` de `160` e resposta sem streaming.
 4. A resposta válida é registrada no SQLite quando a gravação está disponível. O chat apresenta Markdown com o parser do Qt e bloqueia o carregamento de recursos externos. A síntese recebe uma versão em texto se estiver habilitada.
 5. A consulta a `/api/tags` distingue Ollama disponível, serviço indisponível e modelo ausente.
 
