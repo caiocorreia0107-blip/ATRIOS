@@ -1,5 +1,13 @@
 # Relatório de testes do ÁTRIOS
 
+## Validação da versão 1.0.4
+
+- O Prime V2 gerou PCM idêntico ao WAV aprovado quando recebeu a mesma entrada.
+- Dez sínteses locais com processamento concluíram em 0,48 a 1,10 s, com mediana de 0,64 s.
+- A cópia do executável e das dependências abriu em outra pasta e reproduziu a saudação. A fila reproduziu duas falas em ordem após captura simulada.
+- A cópia local do banco passou na verificação de integridade. A entrega pública usa um banco criado do zero.
+- A validação da versão 1.0.4 não incluiu um microfone físico nem outro computador. O executável local foi aprovado em teste pelo responsável pelo projeto.
+
 ## Validação das melhorias da versão 1.0.3
 
 - Uma amostra sintética transcrita pelo Google em português brasileiro mediu 2,90 s de captura (incluindo a fala e o silêncio final), 1,21 s de transcrição, 0,66 ms de ativação e 0,75 ms de resposta local. Em teste separado, o Ollama levou 21,4 s para responder e registrar uma consulta no SQLite temporário. Os tempos são amostras deste ambiente.

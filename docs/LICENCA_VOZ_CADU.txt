@@ -1,0 +1,11 @@
+Cadu medium (pt_BR) — Piper Voices
+https://huggingface.co/rhasspy/piper-voices/tree/main/pt/pt_BR/cadu/medium
+SHA-256 do ONNX usado: d5a662e3f606d5a49dd29ba9ce90c304ae45dd9543f8b0c773bcb0de282499de
+
+A ficha da revisão usada identifica o corpus do Cadu e a base rdh como CC0.
+https://huggingface.co/rhasspy/piper-voices/blob/main/pt/pt_BR/cadu/medium/MODEL_CARD
+O repositório exibe MIT. O projeto Piper esclarece que esse rótulo e os termos
+do corpus não constituem uma licença autônoma do projeto sobre os pesos.
+https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/LICENSING.md
+Ao redistribuir, mantenha a ficha do modelo junto dos arquivos da voz.
+O motor Piper 1.8.0 tem licença GPL-3.0-or-later, com obrigações próprias.

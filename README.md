@@ -1,4 +1,4 @@
-# ÁTRIOS 1.0.3
+# ÁTRIOS 1.0.4
 
 O ÁTRIOS é um assistente pessoal acadêmico para Windows. Combina comandos locais, organização pessoal e conversas com IA em uma interface PySide6 que aceita texto e voz. Comandos autorizados, tarefas e lembretes funcionam sem o Ollama. Perguntas abertas usam o modelo local `llama3.2:3b`.
 
@@ -12,18 +12,20 @@ O ÁTRIOS é um assistente pessoal acadêmico para Windows. Combina comandos loc
 | [Requisitos do sistema](docs/REQUISITOS_DO_SISTEMA.md) | Ambiente, áudio, armazenamento e dependências |
 | [Relatório de testes](docs/RELATORIO_DE_TESTES.md) | Resultados observados e lacunas de validação |
 | [Roteiro de apresentação](docs/ROTEIRO_DE_APRESENTACAO.md) | Sequência sugerida para a demonstração acadêmica |
+| [Instalação da voz Prime V2](docs/INSTALACAO_VOZ_PRIME.md) | Modelo externo, integridade e síntese offline |
+| [Licenças das dependências](docs/LICENCAS_DEPENDENCIAS.md) | Inventário e escopo da distribuição pública |
 
 ## Tecnologias e arquitetura
 
-A aplicação usa Python 3.14, PySide6 e SQLite. O monitoramento usa psutil. O sounddevice captura o áudio, e o SpeechRecognition envia o áudio ao Google para transcrição. A voz usa Edge TTS, com pyttsx3 e SAPI do Windows como alternativa local. O PyInstaller gera a distribuição em pasta.
+A aplicação usa Python 3.14, PySide6 e SQLite. O monitoramento usa psutil. O sounddevice captura o áudio, e o SpeechRecognition envia o áudio ao Google para transcrição. A voz padrão é ATRIOS Prime V2, com Piper, Cadu e FFmpeg locais. O SAPI do Windows é a alternativa automática. O PyInstaller gera a distribuição em pasta.
 
 A interface encaminha os comandos conhecidos aos módulos locais e envia perguntas abertas à API do Ollama. O SQLite separa o histórico de IA das configurações e dos registros pessoais. Workers de áudio e IA entregam resultados à thread principal, que atualiza a interface. O reconhecimento facial tem um contrato preparado e permanece desativado, sem testes com webcam.
 
 ## Executar no Windows
 
-Para usar a versão 1.0.3, extraia `ATRIOS-1.0.3-Windows.zip` e abra `ATRIOS\ATRIOS.exe` em uma pasta com permissão de escrita, mantendo a pasta `_internal`. O pacote `ATRIOS-1.0.3-Codigo-Fonte.zip` contém o código, a documentação e os scripts de instalação.
+Baixe a entrega acadêmica de código-fonte na página da [versão 1.0.4](https://github.com/caiocorreia0107-blip/ATRIOS/releases/tag/v1.0.4). O ZIP acadêmico inclui um SQLite vazio. Para usar a voz aprovada, siga a [instalação separada do Cadu](docs/INSTALACAO_VOZ_PRIME.md).
 
-Instale o Python 3.14 com o inicializador `py` e o [Ollama para Windows](https://ollama.com/download/windows). Dê dois cliques em `INSTALAR_ATRIOS.bat` para preparar o ambiente e baixar o modelo. Depois, abra pelo `INICIAR_ATRIOS.bat`.
+Instale o Python 3.14 com o inicializador `py` e o [Ollama para Windows](https://ollama.com/download/windows). Dê dois cliques em `INSTALAR_ATRIOS.bat` para preparar o ambiente e baixar o modelo. Instale o Cadu separadamente e abra pelo `INICIAR_ATRIOS.bat`.
 
 O atalho verifica o ambiente virtual e a disponibilidade do Ollama e do modelo. Com o Ollama indisponível, o ÁTRIOS abre com as funções locais disponíveis. Use `INICIAR_ATRIOS.bat --verificar` para fazer apenas as verificações, sem abrir a janela.
 
@@ -32,7 +34,8 @@ Para instalar e iniciar pelo PowerShell, na pasta do projeto, execute:
 ```powershell
 py -3.14 -m venv venv
 .\venv\Scripts\python.exe -m pip install -r requirements.txt
-ollama pull llama3.2:3b
+ollama pull llama3.2:3b  # opcional, para perguntas abertas
+# Instale o Cadu conforme docs/INSTALACAO_VOZ_PRIME.md.
 .\venv\Scripts\python.exe main.py
 ```
 
@@ -48,7 +51,7 @@ Se já tiver o ambiente `venv`, reaproveite-o. O Ollama precisa estar em execuç
 - Os indicadores mostram quando o microfone está escutando, quando o ÁTRIOS está processando uma pergunta ou falando e se o Ollama está disponível. O estado **Modelo ausente** indica que o serviço responde, mas ainda precisa do `llama3.2:3b`.
 - O painel mostra data, hora, CPU, RAM e armazenamento. O núcleo geométrico reage à espera, à escuta, ao processamento e à fala. Em janelas estreitas, o painel e o chat se empilham.
 - O chat marca a hora das mensagens e formata o Markdown do Ollama, incluindo listas, negrito e código. Os novos registros do histórico incluem data e hora. Registros de versões anteriores aparecem com o conteúdo original.
-- A síntese neural usa `pt-BR-AntonioNeural` por padrão, com ritmo de −8%, tonalidade de −15 Hz e volume de 100% em perfis novos. O Edge TTS precisa de internet e envia o texto falado à Microsoft. Escolha **Windows SAPI · offline** em **Configurações** para voz local. O SAPI também é acionado automaticamente se o modo neural falhar.
+- A síntese Prime V2 funciona offline após a instalação do Cadu. O perfil usa −3 semitons e velocidade de 95%, com o processamento aprovado. **Configurações** controla a ativação e o volume da voz. O SAPI é acionado se o modelo ou o processamento estiver indisponível.
 - A transcrição usa o serviço Google por meio do SpeechRecognition e envia o áudio capturado enquanto o microfone está ativo. Ela precisa de internet.
 - O Ollama gera respostas localmente em português brasileiro. As conversas com o modelo são gravadas em `atrios.db`, na pasta do projeto. As dez interações mais recentes fornecem contexto às novas perguntas. **Limpar histórico** apaga as mensagens da tela e os registros do banco após confirmação.
 - **Histórico** abre as últimas 100 interações com o Ollama, inclusive de sessões anteriores. **Configurações** salva a forma de tratamento (inicialmente “senhor”), o motor de voz, o ritmo, a tonalidade e o volume. A velocidade SAPI continua disponível separadamente. **Sobre** mostra a versão e as tecnologias.
@@ -93,28 +96,28 @@ Instalações portáteis ou em diretórios personalizados dependem de registro n
 
 A transcrição do Google foi validada com áudio sintético, e a captura foi testada separadamente com microfone real e transcrição simulada. O fluxo completo com fala humana e a execução em outro computador Windows ainda não foram validados. O modelo e o Ollama precisam estar disponíveis separadamente nos dois formatos de entrega.
 
-## Gerar a distribuição para Windows
+## Gerar um executável local para Windows
 
-Com as dependências do aplicativo já instaladas, execute:
+Com as dependências e o modelo Cadu já instalados localmente, execute:
 
 ```powershell
 .\venv\Scripts\python.exe -m pip install pyinstaller==6.22.3
-.\venv\Scripts\python.exe -m PyInstaller ATRIOS.spec
+.\venv\Scripts\python.exe -m PyInstaller --distpath dist/1.0.4-prime ATRIOS.spec
 ```
 
-Distribua a pasta inteira `dist\ATRIOS`, incluindo `_internal`, e abra `ATRIOS.exe` em uma pasta com permissão de escrita. O Ollama e o modelo `llama3.2:3b` são instalados separadamente. A [documentação oficial do PyInstaller](https://pyinstaller.org/en/stable/spec-files.html) descreve o empacotamento em pasta usado pelo projeto.
+Para executar a compilação local, mantenha a pasta `_internal` junto de `ATRIOS.exe` em `dist\1.0.4-prime\ATRIOS`, em local gravável. A release pública contém código-fonte, sem o executável e seus componentes empacotados. O Ollama e o modelo `llama3.2:3b` são instalados separadamente. A [documentação oficial do PyInstaller](https://pyinstaller.org/en/stable/spec-files.html) descreve o empacotamento em pasta usado pelo projeto.
 
 ### Atualizar sem perder os dados
 
 O executável guarda `atrios.db` ao lado de `ATRIOS.exe`. Na versão em código-fonte, o banco fica na raiz do projeto.
 
 1. Feche as duas versões e faça uma cópia de segurança do banco da versão anterior.
-2. Extraia a versão 1.0.3 em uma pasta separada. Antes de abri-la, copie o banco antigo para a pasta que contém o novo executável, ou para a raiz da nova cópia do código-fonte.
-3. Abra a 1.0.3 e confira o histórico, as tarefas e as preferências. Se a pasta de destino já tiver um banco com dados, preserve os dois arquivos antes de substituir qualquer um.
+2. Extraia a versão 1.0.4 em uma pasta separada. Antes de abri-la, copie o banco antigo para a pasta que contém o novo executável, ou para a raiz da nova cópia do código-fonte.
+3. Abra a 1.0.4 e confira o histórico, as tarefas e as preferências. Se a pasta de destino já tiver um banco com dados, preserve os dois arquivos antes de substituir qualquer um.
 
-A versão 1.0.3 reutiliza o esquema SQLite anterior e grava a entrada de áudio selecionada nas mesmas tabelas de preferências. Os ZIPs oficiais vêm sem banco.
+A versão 1.0.4 reutiliza o esquema SQLite anterior. Use o banco vazio do ZIP acadêmico ou deixe o aplicativo criá-lo na primeira abertura. Para manter seus dados, use somente a cópia de segurança local descrita acima.
 
-Para verificar a inicialização do pacote, execute `Start-Process .\dist\ATRIOS\ATRIOS.exe -ArgumentList "--verificar-inicializacao" -Wait -PassThru` no PowerShell. O ÁTRIOS abre e fecha sozinho. O código de saída é `0` quando a inicialização e o encerramento são concluídos.
+Para verificar a inicialização do pacote, execute `Start-Process .\dist\1.0.4-prime\ATRIOS\ATRIOS.exe -ArgumentList "--verificar-inicializacao" -Wait -PassThru` no PowerShell. O ÁTRIOS abre e fecha sozinho. O código de saída é `0` quando a inicialização e o encerramento são concluídos.
 
 ## Diagnosticar falhas
 
@@ -128,17 +131,3 @@ O ÁTRIOS habilita o `faulthandler` e grava falhas nativas em `%LOCALAPPDATA%\At
 - `services/face_recognition.py` define a configuração facial desativada e um contrato que recebe uma imagem RGB. A aplicação não captura imagens e não requer bibliotecas de visão computacional.
 - `assets/` contém o ícone geométrico em PNG e ICO. `ATRIOS.spec` define os arquivos da distribuição.
 - `docs/` contém o manual e a documentação acadêmica.
-
-## Preparar a publicação no GitHub
-
-Crie um repositório vazio no GitHub e substitua `USUARIO` e `REPOSITORIO` pela identificação do repositório. Prepare o primeiro commit a partir da raiz do projeto.
-
-```powershell
-git init -b main
-git add -- .gitignore .vscode/settings.json README.md requirements.txt main.py ATRIOS.spec INICIAR_ATRIOS.bat INSTALAR_ATRIOS.bat assets core interface services docs
-git diff --cached --name-only
-git commit -m "Entrega acadêmica do ÁTRIOS 1.0"
-git remote add origin https://github.com/USUARIO/REPOSITORIO.git
-```
-
-Confira os arquivos listados antes de confirmar o commit. O `.gitignore` exclui o ambiente virtual, os bancos, as configurações locais e as saídas de build. Na hora de publicar, execute `git push -u origin main`. Os ZIPs podem ser anexados separadamente a uma release.

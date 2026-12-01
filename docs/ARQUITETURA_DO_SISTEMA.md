@@ -14,7 +14,7 @@ flowchart LR
     W --> UI
     DB --> UI
     IA --> UI
-    UI -->|"Quando habilitado"| TTS["Edge TTS · SAPI offline"]
+    UI -->|"Quando habilitado"| TTS["Piper Cadu → FFmpeg Prime V2 → MCI / SAPI"]
 ```
 
 ## Mapa dos módulos
@@ -30,7 +30,7 @@ flowchart LR
 | `services/windows_control.py` | Comandos autorizados, resolução de aplicativos e pastas e pesquisa confirmada |
 | `services/system_monitor.py` | CPU, memória, armazenamento, sistema operacional, nome do computador e bateria |
 | `services/speech.py` | Captura cancelável, transcrição em português e palavra de ativação |
-| `services/voice.py` | Fila de falas, Edge TTS, reprodução MP3 e fallback SAPI na thread de voz |
+| `services/voice.py` | Fila de falas, Piper e FFmpeg locais, reprodução WAV via MCI e fallback SAPI na thread de voz |
 | `services/face_recognition.py` | Configuração desativada e contrato de integração futura |
 | `ATRIOS.spec` | Empacotamento para Windows com recursos e bibliotecas |
 

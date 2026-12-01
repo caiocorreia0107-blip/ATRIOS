@@ -24,7 +24,7 @@ from interface.animation import NucleoAtrios
 from services.face_recognition import CONFIGURACAO_FACIAL
 from services.speech import ErroTranscricao, EscutaAtrios
 from services.system_monitor import MonitorSistema
-from services.voice import VOZ_NEURAL, VozAtrios
+from services.voice import VozAtrios
 from services.windows_control import ControleWindows, normalizar_comando
 
 logger = logging.getLogger(__name__)
@@ -703,9 +703,6 @@ class JanelaPrincipal(QMainWindow):
             fala, lambda erro: fila.put(("voz", (erro,))),
             volume=self.valor_voz("volume", 100, 0, 100) / 100,
             velocidade=self.valor_voz("velocidade", 165, 80, 300),
-            modo=self.preferencias.get("motor_voz", "edge"),
-            ritmo=self.valor_voz("ritmo_neural", -8, -50, 50),
-            tom=self.valor_voz("tom_neural", -15, -100, 100),
             captura_finalizada=self.captura_finalizada,
         )
         self.atualizar_estado()
@@ -778,26 +775,7 @@ class JanelaPrincipal(QMainWindow):
         velocidade.setRange(80, 300)
         velocidade.setSuffix(" palavras/min")
         velocidade.setValue(self.valor_voz("velocidade", 165, 80, 300))
-        motor = QComboBox()
-        motor.addItem("Edge TTS · neural online", "edge")
-        motor.addItem("Windows SAPI · offline", "sapi")
-        motor.setCurrentIndex(1 if self.preferencias.get("motor_voz") == "sapi" else 0)
-        voz = QLabel(VOZ_NEURAL)
-        ritmo = QSpinBox()
-        ritmo.setRange(-50, 50)
-        ritmo.setSuffix(" %")
-        ritmo.setValue(self.valor_voz("ritmo_neural", -8, -50, 50))
-        tom = QSpinBox()
-        tom.setRange(-100, 100)
-        tom.setSuffix(" Hz")
-        tom.setValue(self.valor_voz("tom_neural", -15, -100, 100))
-        for campo in (voz, ritmo, tom):
-            campo.setEnabled(motor.currentData() == "edge")
-            motor.currentIndexChanged.connect(
-                lambda _, controle=campo: controle.setEnabled(motor.currentData() == "edge")
-            )
-        privacidade = QLabel("No modo Edge, o texto falado é enviado à Microsoft. Use SAPI para síntese local.")
-        privacidade.setWordWrap(True)
+        voz = QLabel("ATRIOS Prime V2 · português brasileiro · offline")
         microfone = self.seletor_microfone()
         botao_teste = QPushButton("Testar microfone")
         botao_teste.clicked.connect(lambda: self.testar_microfone(microfone.currentData()))
@@ -810,12 +788,8 @@ class JanelaPrincipal(QMainWindow):
         formulario.addRow("Nome", nome)
         formulario.addRow("Forma de tratamento", tratamento)
         formulario.addRow(voz_ativa)
-        formulario.addRow("Motor de voz", motor)
-        formulario.addRow(privacidade)
-        formulario.addRow("Voz neural", voz)
+        formulario.addRow("Voz padrão", voz)
         formulario.addRow("Volume", volume)
-        formulario.addRow("Ritmo neural", ritmo)
-        formulario.addRow("Tonalidade neural", tom)
         formulario.addRow("Velocidade SAPI", velocidade)
         formulario.addRow("Entrada de áudio", microfone)
         formulario.addRow(botao_teste, intensidade)
@@ -839,8 +813,6 @@ class JanelaPrincipal(QMainWindow):
             "nome": nome.text().strip(), "voz_ativa": str(int(voz_ativa.isChecked())),
             "volume": str(volume.value()), "velocidade": str(velocidade.value()),
             "tratamento": tratamento_preferido({"tratamento": tratamento.text()}),
-            "motor_voz": motor.currentData(),
-            "ritmo_neural": str(ritmo.value()), "tom_neural": str(tom.value()),
             "microfone": microfone.currentData(),
         }
         try:

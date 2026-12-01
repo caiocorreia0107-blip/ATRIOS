@@ -2,7 +2,7 @@
 
 ## Instalar e abrir
 
-**Pacote Windows.** Extraia `ATRIOS-1.0.3-Windows.zip` para uma pasta gravável. Abra `ATRIOS.exe` dentro de `ATRIOS` e mantenha a pasta `_internal` com o executável. Para transferir seus dados de outra versão, siga o [procedimento de atualização](../README.md#atualizar-sem-perder-os-dados) antes da primeira abertura.
+**Entrega 1.0.4.** Extraia o ZIP acadêmico para uma pasta gravável, execute `INSTALAR_ATRIOS.bat` e siga a [instalação separada do Cadu](INSTALACAO_VOZ_PRIME.md). Depois execute `INICIAR_ATRIOS.bat`. Para reutilizar dados de outra versão, siga o [procedimento de atualização](../README.md#atualizar-sem-perder-os-dados).
 
 **Código-fonte.** Com Python 3.14 instalado, execute `INSTALAR_ATRIOS.bat` e depois `INICIAR_ATRIOS.bat`.
 
@@ -43,7 +43,7 @@ Outros comandos úteis incluem `Mostre minhas anotações`, `Liste minhas prefer
 
 ## Histórico e configurações
 
-- **Configurações** ajusta nome, forma de tratamento, ativação da voz, volume, ritmo e tonalidade neural. O modo Edge usa `pt-BR-AntonioNeural` e envia à Microsoft o texto a sintetizar. Selecione **Windows SAPI · offline** para síntese local e ajuste a velocidade SAPI separadamente. O microfone continua disponível com respostas faladas desligadas.
+- **Configurações** ajusta nome, forma de tratamento, ativação da voz, volume e velocidade da voz de fallback. Prime V2 sintetiza a fala localmente. A velocidade SAPI se aplica à alternativa do Windows, usada automaticamente quando o Piper ou o processamento não estão disponíveis. O microfone continua disponível com respostas faladas desligadas.
 - **Histórico** mostra até cem interações com o Ollama. **Limpar histórico** pede confirmação e preserva o perfil e os registros pessoais.
 - **Sobre** identifica a versão e as tecnologias.
 - Lembretes aparecem no chat com o aplicativo aberto. Se vencerem enquanto o ÁTRIOS estiver fechado, aparecem na próxima abertura.

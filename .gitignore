@@ -15,6 +15,17 @@ __pycache__/
 .envrc
 /data/
 /database/
+/recognition/
+*.onnx
+*.onnx.json
+*.onnx.data
+*.safetensors
+*.pem
+*.key
+*.pfx
+*.p12
+credentials.json
+secrets.json
 *.db
 *.db-*
 *.db3

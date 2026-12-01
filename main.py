@@ -25,7 +25,7 @@ class Atrios:
 
     def __init__(self):
         self.nome = "ÁTRIOS"
-        self.versao = "1.0.3"
+        self.versao = "1.0.4"
 
     def executar(self):
         from PySide6.QtCore import QTimer

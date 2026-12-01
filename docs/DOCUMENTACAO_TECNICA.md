@@ -1,4 +1,4 @@
-# Documentação técnica do ÁTRIOS 1.0.3
+# Documentação técnica do ÁTRIOS 1.0.4
 
 O ÁTRIOS é um assistente pessoal de desktop para Windows. Recebe texto e áudio, atende operações locais por regras explícitas e encaminha perguntas abertas a um modelo de linguagem executado no computador.
 
@@ -10,7 +10,7 @@ O ÁTRIOS é um assistente pessoal de desktop para Windows. Recebe texto e áudi
 | Inteligência artificial | Ollama em `localhost:11434` com `llama3.2:3b` |
 | Persistência | SQLite pela biblioteca padrão do Python |
 | Entrada de voz | PortAudio via sounddevice e transcrição em `pt-BR` pelo serviço Google via SpeechRecognition |
-| Resposta falada | Edge TTS com `pt-BR-AntonioNeural` e reprodução MP3 pelo Windows. Alternativa local com pyttsx3, SAPI e comtypes |
+| Resposta falada | Piper com Cadu, FFmpeg com Rubber Band e reprodução WAV mono de 22.050 Hz via MCI. Alternativa local com pyttsx3, SAPI e comtypes |
 | Monitoramento | psutil, APIs do Python e Registro do Windows |
 | Distribuição | PyInstaller em modo pasta e atalhos `.bat` para o código-fonte |
 
@@ -26,7 +26,7 @@ O prompt pede respostas naturais e concisas, humor discreto quando apropriado, s
 
 O painel amostra CPU e RAM a cada segundo. Um valor igual ou superior a 90% por 30 segundos gera aviso no chat. Um episódio contínuo gera um aviso por métrica, e novos avisos da mesma métrica têm intervalo mínimo de cinco minutos.
 
-A integração usa os controles de ritmo, volume e tom documentados pelo projeto Edge TTS. [Documentação do Edge TTS](https://github.com/rany2/edge-tts).
+A thread de voz carrega o modelo Piper uma vez. A cadeia Prime V2 aplica −3 semitons e velocidade de 95% com formantes preservados, equalização, modulação, compressão e limitação. O áudio chega ao MCI somente após a captura liberar a fila. O [modelo vocal é instalado separadamente](INSTALACAO_VOZ_PRIME.md).
 
 ## Persistência
 
@@ -42,7 +42,7 @@ Nos lembretes, `prazo` guarda o instante Unix do agendamento, em segundos, e `co
 
 - O controle do Windows usa destinos permitidos definidos no código. O texto gerado pelo modelo vai para o chat e, conforme configuração, para voz.
 - Pesquisas enviam o termo ao Google após confirmação. A transcrição envia áudio capturado enquanto o microfone está ativo. As perguntas ao Ollama seguem para o serviço local.
-- O Edge TTS envia o texto falado à Microsoft. O áudio neural fica em arquivo temporário e é removido ao fim da reprodução ou cancelamento. Quando a síntese neural está indisponível, o SAPI usa a voz instalada no Windows.
+- Piper e FFmpeg processam a resposta localmente. Os WAVs temporários são removidos ao fim da reprodução ou cancelamento. Quando o modelo ou o processamento falha, SAPI usa a voz instalada no Windows. A transcrição do microfone continua dependendo do Google.
 - `atrios.db` deve permanecer fora da publicação. O arquivo fica na raiz do código-fonte ou ao lado de `ATRIOS.exe`.
 - O `faulthandler` registra falhas nativas em `%LOCALAPPDATA%\Atrios\diagnostico-nativo.log` quando esse local está disponível.
 - O reconhecimento facial tem configuração desativada e um contrato que recebe imagem RGB. A versão entregue não captura imagens e não foi validada com webcam.
