@@ -1,0 +1,8 @@
+# Dependências de execução no Windows com Python 3.14.
+# PyInstaller é opcional e instalado separadamente para gerar a distribuição.
+PySide6==6.12.0
+SpeechRecognition==3.18.0
+comtypes==1.5.0
+psutil==7.2.2
+pyttsx3==2.99
+sounddevice==0.5.6
