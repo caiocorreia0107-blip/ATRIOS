@@ -1,5 +1,21 @@
 # Relatório de testes do ÁTRIOS
 
+## Validação das melhorias da versão 1.0.3
+
+- Uma amostra sintética transcrita pelo Google em português brasileiro mediu 2,90 s de captura (incluindo a fala e o silêncio final), 1,21 s de transcrição, 0,66 ms de ativação e 0,75 ms de resposta local. Em teste separado, o Ollama levou 21,4 s para responder e registrar uma consulta no SQLite temporário. Os tempos são amostras deste ambiente.
+- Blocos PCM confirmaram o encerramento após 750 ms de silêncio e preservaram uma pausa interna de 720 ms em uma frase com mais de sete segundos. O microfone real manteve a mesma abertura por aproximadamente nove segundos. O áudio físico não foi enviado à rede.
+- Em teste da interface com transcrição e IA simuladas, a captura ficou aberta enquanto outro trecho era transcrito e durante uma resposta da IA. Um comando ficou em espera e foi executado depois. A janela de conversa renovou por aproximadamente 30 segundos e aceitou uma frase iniciada antes do vencimento, mesmo com transcrição posterior.
+- A interface passou no teste de fechamento da captura antes da síntese, retardo de 400 ms na reativação e reutilização da calibração. A pessoa usuária aprovou as melhorias após seus testes pessoais. Os valores de latência acima vêm dos ensaios instrumentados descritos, sem medições adicionais no teste pessoal.
+
+## Ajuste local do microfone após a versão 1.0.2
+
+- A entrada padrão foi identificada como `Microphone (High Definition Aud · MME` (índice 1). Essa entrada e `Microphone (High Definition Audio Device) · Windows WASAPI` (índice 12) abriram, calibraram, atualizaram o medidor e encerraram após cancelamento. Nenhum áudio do microfone foi enviado ao Google durante esses testes.
+- Blocos PCM sintéticos validaram a adaptação ao ruído, uma frase com mais de sete segundos e uma pausa interna de 750 ms. A frase continuou após a pausa e encerrou depois do silêncio final.
+- Em um teste separado, o Google reconheceu a frase sintética “Átrios, que horas são?” como “atriz que horas são”. O parser foi verificado com essa saída, com outras grafias e com frases comuns que não devem ativar o assistente.
+- Ensaios simulados da interface verificaram a seleção persistida no SQLite de teste, o teste sem execução de comandos, a prévia antes do encaminhamento, o tratamento de indisponibilidade do Google e a pausa durante e após a síntese.
+
+A precisão com a fala da pessoa usuária e a melhor entrada para o uso diário ainda dependem de teste pessoal.
+
 ## Validação final da versão 1.0.2
 
 | Verificação | Resultado observado |

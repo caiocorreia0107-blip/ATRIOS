@@ -5,6 +5,7 @@ import sqlite3
 import threading
 from contextlib import contextmanager
 from datetime import datetime
+from html import escape
 from time import monotonic
 
 from PySide6.QtCore import QTimer, Qt, Signal, Slot
@@ -21,7 +22,7 @@ from core.intelligence import InteligenciaAtrios
 from core.personality import falha_ia, saudacao_por_hora, tratamento_preferido
 from interface.animation import NucleoAtrios
 from services.face_recognition import CONFIGURACAO_FACIAL
-from services.speech import EscutaAtrios
+from services.speech import ErroTranscricao, EscutaAtrios
 from services.system_monitor import MonitorSistema
 from services.voice import VOZ_NEURAL, VozAtrios
 from services.windows_control import ControleWindows, normalizar_comando
@@ -29,6 +30,8 @@ from services.windows_control import ControleWindows, normalizar_comando
 logger = logging.getLogger(__name__)
 
 MARKDOWN = QTextDocument.MarkdownFeature.MarkdownDialectGitHub | QTextDocument.MarkdownFeature.MarkdownNoHTML
+CONVERSA_SEGUNDOS = 30
+PAUSA_APOS_VOZ = .40
 
 
 class DocumentoConversa(QTextDocument):
@@ -67,7 +70,9 @@ def inserir_mensagem(documento, autor, mensagem, horario="", *, markdown=False):
 
 
 class JanelaPrincipal(QMainWindow):
-    comando_voz = Signal(object, str, str)
+    comando_voz = Signal(object, str, str, object)
+    captura_encerrada = Signal(object, str, str)
+    nivel_voz = Signal(object, str, int)
     resposta_ia = Signal(str)
     fim_fala = Signal(str)
     estado_ollama = Signal(str)
@@ -87,8 +92,19 @@ class JanelaPrincipal(QMainWindow):
         self.windows = ControleWindows()
         self.configuracao_facial = CONFIGURACAO_FACIAL
         self.microfone_ativo = False
-        self.aguardando_comando = False
+        self.conversa_ate = 0.0
+        self.conversa_desde = 0.0
+        self.interacao_voz_pendente = False
+        self.comando_em_espera = None
+        self.medicao_resposta_voz = None
+        self.ultima_medicao = None
         self.captura = None
+        self.captura_teste = False
+        self.controles_teste = None
+        self.recalibrar_microfone = True
+        self.escuta_liberada_em = 0.0
+        self.google_indisponivel = False
+        self.proxima_tentativa_google = 0.0
         self.captura_finalizada = threading.Event()
         self.captura_finalizada.set()
         self.falas_pendentes = 0
@@ -97,6 +113,9 @@ class JanelaPrincipal(QMainWindow):
         self.verificando_ollama = False
         self.encerrando = threading.Event()
         self.resultados = queue.SimpleQueue()
+        self.transcricoes = queue.Queue(maxsize=2)
+        self.thread_transcricao = None
+        self.transcrevendo = False
         self.alertas_desempenho = {"CPU": (None, float("-inf")), "memória": (None, float("-inf"))}
         self.saudacao_inicial = self.saudacao(self.preferencias.get("nome", ""))
 
@@ -107,6 +126,8 @@ class JanelaPrincipal(QMainWindow):
         self.criar_interface()
         self.aplicar_estilo()
         self.comando_voz.connect(self.processar_voz)
+        self.captura_encerrada.connect(self.finalizar_captura)
+        self.nivel_voz.connect(self.exibir_nivel_microfone)
         self.resposta_ia.connect(self.exibir_resposta_ia)
         self.fim_fala.connect(self.finalizar_fala)
         self.estado_ollama.connect(self.exibir_estado_ollama)
@@ -117,6 +138,9 @@ class JanelaPrincipal(QMainWindow):
         self.timer_escuta = QTimer(self)
         self.timer_escuta.setSingleShot(True)
         self.timer_escuta.timeout.connect(self.iniciar_escuta)
+        self.timer_conversa = QTimer(self, singleShot=True)
+        self.timer_conversa.setTimerType(Qt.TimerType.PreciseTimer)
+        self.timer_conversa.timeout.connect(self.atualizar_estado)
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.atualizar_sistema)
         self.timer.start(1000)
@@ -146,7 +170,7 @@ class JanelaPrincipal(QMainWindow):
         titulo = QLabel("ÁTRIOS")
         titulo.setObjectName("titulo")
         cabecalho.addWidget(titulo)
-        versao = QLabel(QApplication.applicationVersion() or "1.0.2")
+        versao = QLabel(QApplication.applicationVersion() or "1.0.3")
         versao.setObjectName("versao")
         cabecalho.addWidget(versao)
         cabecalho.addStretch()
@@ -207,6 +231,12 @@ class JanelaPrincipal(QMainWindow):
         indicadores.setColumnStretch(1, 1)
         coluna.addLayout(indicadores)
 
+        self.barra_microfone = QProgressBar()
+        self.barra_microfone.setFormat("Microfone · desligado")
+        self.barra_microfone.setAccessibleName("Intensidade do microfone")
+        self.barra_microfone.setValue(0)
+        coluna.addWidget(self.barra_microfone)
+
         botoes = QHBoxLayout()
         self.botao_microfone = QPushButton("MICROFONE: OFF")
         self.botao_microfone.clicked.connect(self.alternar_microfone)
@@ -239,6 +269,12 @@ class JanelaPrincipal(QMainWindow):
             botao.clicked.connect(acao)
             topo_chat.addWidget(botao)
         chat.addLayout(topo_chat)
+
+        self.frase_reconhecida = QLabel()
+        self.frase_reconhecida.setTextFormat(Qt.TextFormat.PlainText)
+        self.frase_reconhecida.setWordWrap(True)
+        self.frase_reconhecida.hide()
+        chat.addWidget(self.frase_reconhecida)
 
         self.conversa = QTextEdit()
         self.conversa.setDocument(DocumentoConversa(self.conversa))
@@ -321,35 +357,61 @@ class JanelaPrincipal(QMainWindow):
 
     def alternar_microfone(self):
         self.microfone_ativo = not self.microfone_ativo
+        self.google_indisponivel = False
+        self.proxima_tentativa_google = 0.0
         estado = "ON" if self.microfone_ativo else "OFF"
         self.botao_microfone.setText(f"MICROFONE: {estado}")
-        if not self.microfone_ativo:
-            self.aguardando_comando = False
+        if self.microfone_ativo:
+            self.recalibrar_microfone = True
+            try:
+                entrada = self.escuta.selecionar(self.preferencias.get("microfone", ""))
+            except Exception:
+                self.botao_microfone.setToolTip("Verifique a entrada em Configurações")
+            else:
+                self.botao_microfone.setToolTip(entrada.rotulo)
+        else:
+            self.encerrar_conversa()
             self.cancelar_escuta()
+            self.barra_microfone.setFormat("Microfone · desligado")
+            self.barra_microfone.setValue(0)
         self.atualizar_estado()
 
     def cancelar_escuta(self):
         self.timer_escuta.stop()
         if self.captura is not None:
             self.captura.set()
+        try:
+            while True:
+                self.transcricoes.get_nowait()
+        except queue.Empty:
+            pass
+        self.transcrevendo = False
+        self.barra_microfone.setFormat("Microfone · pausado" if self.microfone_ativo else "Microfone · desligado")
+        self.barra_microfone.setValue(0)
 
     def atualizar_estado(self):
-        if self.processando:
-            modo, estado, cor = "processamento", "Processando", "#E6B96B"
-        elif self.falas_pendentes:
+        if self.falas_pendentes:
             modo, estado, cor = "fala", "Falando", "#E6B96B"
+        elif self.processando:
+            modo, estado, cor = "processamento", "Processando", "#E6B96B"
         elif not self.microfone_ativo or self.dialogo_ativo:
             modo, estado, cor = "espera", "Em espera", "#B3C7CA"
-        elif self.aguardando_comando:
-            modo, estado, cor = "escuta", "Ouvindo comando", "#36E4C5"
+        elif self.transcrevendo:
+            modo, estado, cor = "processamento", "Transcrevendo", "#E6B96B"
+        elif self.google_indisponivel:
+            modo, estado, cor = "escuta", "Escutando · Google indisponível", "#E6B96B"
+        elif monotonic() < self.conversa_ate:
+            modo, estado, cor = "escuta", "Escutando · conversa contínua", "#36E4C5"
         else:
-            modo, estado, cor = "escuta", "Ouvindo por Átrios", "#36E4C5"
+            modo, estado, cor = "escuta", "Escutando · diga Átrios", "#36E4C5"
         self.nucleo.definir_estado(modo)
         self.estilizar_indicador(self.status, estado, cor)
 
-        if (self.microfone_ativo and not self.processando and not self.falas_pendentes
-                and not self.dialogo_ativo and not self.encerrando.is_set()):
-            self.timer_escuta.start(250)
+        if (self.microfone_ativo and not self.falas_pendentes
+                and not self.dialogo_ativo and not self.encerrando.is_set()
+                and self.captura is None):
+            espera = max(1, int((self.escuta_liberada_em - monotonic()) * 1000) + 1)
+            self.timer_escuta.start(espera)
 
     def estilizar_indicador(self, indicador, estado, cor):
         indicador.setText(f"●  {estado}")
@@ -381,53 +443,230 @@ class JanelaPrincipal(QMainWindow):
         self.estilizar_indicador(self.ollama, texto, cor)
 
     def iniciar_escuta(self):
-        if (not self.microfone_ativo or self.processando or self.falas_pendentes
-                or self.dialogo_ativo
-                or self.captura is not None or self.encerrando.is_set()):
+        if (not self.microfone_ativo or self.falas_pendentes or self.dialogo_ativo
+                or self.encerrando.is_set()):
             return
-        self.captura = threading.Event()
-        self.captura_finalizada.clear()
-        self.timer_resultados.start()
-        threading.Thread(
-            target=self.ouvir_microfone, args=(self.captura,), daemon=True
-        ).start()
-
-    def ouvir_microfone(self, cancelamento):
-        mensagem = ""
-        erro = ""
-        try:
-            mensagem = self.escuta.ouvir(cancelamento, self.captura_finalizada) or ""
-        except Exception:
-            logger.exception("Falha no reconhecimento de voz")
-            erro = "Verifique o microfone e a conexão com o serviço de reconhecimento."
-        finally:
-            self.captura_finalizada.set()
-        if not self.encerrando.is_set():
-            self.resultados.put(("microfone", (cancelamento, mensagem, erro)))
-
-    @Slot(object, str, str)
-    def processar_voz(self, cancelamento, mensagem, erro):
-        self.captura = None
-        if cancelamento.is_set() or (not mensagem and not erro):
+        if monotonic() < self.escuta_liberada_em:
             self.atualizar_estado()
             return
-        if erro:
+        self.despachar_comando_em_espera()
+        if self.falas_pendentes or self.captura is not None:
+            return
+        self.iniciar_captura(
+            self.preferencias.get("microfone", ""), recalibrar=self.recalibrar_microfone,
+        )
+        self.recalibrar_microfone = False
+
+    def iniciar_captura(self, dispositivo, *, teste=False, recalibrar=False):
+        self.captura = threading.Event()
+        self.captura_teste = teste
+        self.captura_finalizada = threading.Event()
+        self.timer_resultados.start()
+        if not teste and self.thread_transcricao is None:
+            self.thread_transcricao = threading.Thread(target=self.transcrever_em_fila, daemon=True)
+            self.thread_transcricao.start()
+        threading.Thread(
+            target=self.ouvir_microfone,
+            args=(self.captura, self.captura_finalizada, dispositivo, recalibrar, teste),
+            daemon=True,
+        ).start()
+
+    def ouvir_microfone(self, cancelamento, finalizada, dispositivo, recalibrar, teste):
+        mensagem = ""
+        erro = ""
+
+        def progresso(estado, nivel):
+            if not cancelamento.is_set() and not self.encerrando.is_set():
+                self.resultados.put(("nivel", (cancelamento, estado, nivel)))
+
+        def entregar(gravacao, frequencia, medicao):
+            if cancelamento.is_set():
+                return False
+            if gravacao and monotonic() >= self.proxima_tentativa_google:
+                try:
+                    self.transcricoes.put_nowait((cancelamento, gravacao, frequencia, medicao))
+                except queue.Full:
+                    progresso("Aguardando a transcrição anterior", 0)
+            return not cancelamento.is_set()
+
+        try:
+            if teste:
+                mensagem = self.escuta.ouvir(
+                    cancelamento, finalizada, dispositivo=dispositivo,
+                    progresso=progresso, recalibrar=recalibrar,
+                ) or ""
+            else:
+                self.escuta.capturar_continuamente(
+                    cancelamento, dispositivo=dispositivo, progresso=progresso,
+                    recalibrar=recalibrar, entregar=entregar,
+                )
+        except (ErroTranscricao, OSError) as falha:
+            logger.warning("Teste ou entrada de áudio indisponível: %s", falha)
+            erro = str(falha) or "Não foi possível abrir o microfone. Confira a entrada em Configurações."
+        except Exception:
+            logger.exception("Falha ao capturar áudio do microfone")
+            erro = "Não consegui usar o microfone. Confira a entrada em Configurações e as permissões do Windows."
+        finally:
+            finalizada.set()
+        if not self.encerrando.is_set():
+            self.resultados.put(("fim_captura", (cancelamento, mensagem, erro)))
+
+    def transcrever_em_fila(self):
+        while not self.encerrando.is_set():
+            try:
+                cancelamento, gravacao, frequencia, medicao = self.transcricoes.get(timeout=.2)
+            except queue.Empty:
+                continue
+            if (cancelamento.is_set() or self.encerrando.is_set()
+                    or monotonic() < self.proxima_tentativa_google):
+                continue
+            self.resultados.put(("nivel", (cancelamento, "Transcrevendo", 0)))
+            erro = ""
+            try:
+                mensagem = self.escuta.transcrever(gravacao, frequencia, medicao) or ""
+            except Exception:
+                logger.warning("Não foi possível transcrever a frase", exc_info=True)
+                mensagem = ""
+                erro = "O serviço de transcrição do Google está indisponível. Verifique a conexão."
+            if not cancelamento.is_set() and not self.encerrando.is_set():
+                if erro:
+                    self.proxima_tentativa_google = monotonic() + 3
+                self.resultados.put(("microfone", (cancelamento, mensagem, erro, medicao)))
+
+    @Slot(object, str, int)
+    def exibir_nivel_microfone(self, cancelamento, estado, nivel):
+        if cancelamento is not self.captura or cancelamento.is_set():
+            return
+        barra = self.barra_microfone
+        if self.captura_teste and self.controles_teste is not None:
+            _, barra, status = self.controles_teste
+            status.setText(estado)
+        elif estado == "Transcrevendo":
+            self.transcrevendo = True
+            self.atualizar_estado()
+            return
+        barra.setValue(nivel)
+        barra.setFormat(f"{estado} · %p%")
+
+    @Slot(object, str, str)
+    def finalizar_captura(self, cancelamento, mensagem, erro):
+        if cancelamento is not self.captura:
+            return
+        teste = self.captura_teste
+        self.captura = None
+        self.captura_teste = False
+        self.transcrevendo = False
+        if teste:
+            if self.controles_teste is not None:
+                botao, barra, status = self.controles_teste
+                botao.setText("Testar microfone")
+                barra.setValue(0)
+                barra.setFormat("Teste encerrado")
+                if cancelamento.is_set():
+                    status.setText("Teste interrompido.")
+                elif mensagem:
+                    status.setText(f"Reconhecido: {mensagem}")
+                else:
+                    status.setText(erro or "Nenhuma fala foi compreendida. Confira a entrada e repita.")
+        elif erro and not cancelamento.is_set():
             self.alternar_microfone()
             self.adicionar_conversa("ÁTRIOS", erro)
             return
-        if self.aguardando_comando:
-            self.aguardando_comando = False
-            self.tratar_mensagem(mensagem)
+        self.atualizar_estado()
+
+    @Slot(object, str, str, object)
+    def processar_voz(self, cancelamento, mensagem, erro, medicao):
+        if cancelamento is not self.captura or cancelamento.is_set():
+            return
+        self.transcrevendo = False
+        if erro:
+            if not self.google_indisponivel:
+                self.adicionar_conversa("ÁTRIOS", erro)
+            self.google_indisponivel = True
+        else:
+            self.google_indisponivel = False
+        if mensagem:
+            inicio = monotonic()
+            comando = self.escuta.detectar_ativacao(mensagem)
+            if comando is None and self.conversa_desde <= medicao.inicio_fala < self.conversa_ate:
+                comando = mensagem
+            ativacao_ms = (monotonic() - inicio) * 1000
+            self.exibir_previa_voz(mensagem, medicao, ativacao_ms)
+            if comando:
+                # Outra transcrição pode chegar no mesmo ciclo de eventos.
+                # Abra a janela de conversa antes de analisar a frase seguinte.
+                if self.comando_em_espera is None:
+                    self.renovar_conversa(medicao.inicio_fala)
+                QTimer.singleShot(0, self, lambda: self.encaminhar_comando_voz(comando, medicao))
+        self.atualizar_estado()
+
+    def exibir_previa_voz(self, mensagem, medicao, ativacao_ms):
+        resumo = mensagem if len(mensagem) <= 145 else f"{mensagem[:142]}…"
+        self.frase_reconhecida.setText(f"Reconhecido: {resumo}")
+        self.frase_reconhecida.show()
+        tempos = (
+            f"Captura: {medicao.captura_ms:.0f} ms (inclui a fala e o silêncio final)<br>"
+            f"Transcrição: {medicao.transcricao_ms:.0f} ms<br>Ativação: {ativacao_ms:.2f} ms"
+        )
+        self.ultima_medicao = medicao
+        self.frase_reconhecida.setToolTip(f"<qt>{escape(mensagem)}<br>{tempos}</qt>")
+
+    def renovar_conversa(self, inicio_fala=None):
+        agora = monotonic()
+        if inicio_fala is not None and agora >= self.conversa_ate:
+            self.conversa_desde = inicio_fala
+        self.conversa_ate = agora + CONVERSA_SEGUNDOS
+        self.timer_conversa.start(CONVERSA_SEGUNDOS * 1000)
+
+    def encerrar_conversa(self):
+        self.conversa_ate = 0.0
+        self.conversa_desde = 0.0
+        self.timer_conversa.stop()
+        self.interacao_voz_pendente = False
+        self.comando_em_espera = None
+        self.medicao_resposta_voz = None
+
+    def concluir_interacao_voz(self):
+        if self.interacao_voz_pendente and not self.processando and not self.falas_pendentes:
+            self.interacao_voz_pendente = False
+            if self.microfone_ativo:
+                self.renovar_conversa()
+
+    def encaminhar_comando_voz(self, comando, medicao):
+        if not self.microfone_ativo or self.dialogo_ativo or self.encerrando.is_set():
+            return
+        if self.processando or self.falas_pendentes:
+            if self.comando_em_espera is None:
+                self.comando_em_espera = (comando, medicao)
             return
 
-        comando = self.escuta.detectar_ativacao(mensagem)
+        self.renovar_conversa(medicao.inicio_fala)
+        self.interacao_voz_pendente = True
+        self.medicao_resposta_voz = (medicao, monotonic())
         if comando == "ATIVAR":
-            self.aguardando_comando = True
             self.exibir_resposta(f"Às suas ordens, {self.tratamento()}.")
-        elif comando:
-            self.tratar_mensagem(comando)
         else:
-            self.atualizar_estado()
+            self.tratar_mensagem(comando)
+        if not self.processando:
+            self.registrar_tempo_resposta()
+        self.concluir_interacao_voz()
+        self.atualizar_estado()
+
+    def registrar_tempo_resposta(self):
+        if self.medicao_resposta_voz is None:
+            return
+        medicao, inicio = self.medicao_resposta_voz
+        self.medicao_resposta_voz = None
+        if self.ultima_medicao is medicao:
+            texto = self.frase_reconhecida.toolTip().removesuffix("</qt>")
+            tempo = (monotonic() - inicio) * 1000
+            self.frase_reconhecida.setToolTip(f"{texto}<br>Resposta: {tempo:.0f} ms (sem a síntese)</qt>")
+
+    def despachar_comando_em_espera(self):
+        if self.comando_em_espera and not (self.processando or self.falas_pendentes or self.dialogo_ativo):
+            comando, medicao = self.comando_em_espera
+            self.comando_em_espera = None
+            self.encaminhar_comando_voz(comando, medicao)
 
     def adicionar_conversa(self, autor, mensagem, *, markdown=False):
         cursor = inserir_mensagem(
@@ -467,6 +706,7 @@ class JanelaPrincipal(QMainWindow):
             modo=self.preferencias.get("motor_voz", "edge"),
             ritmo=self.valor_voz("ritmo_neural", -8, -50, 50),
             tom=self.valor_voz("tom_neural", -15, -100, 100),
+            captura_finalizada=self.captura_finalizada,
         )
         self.atualizar_estado()
 
@@ -475,6 +715,50 @@ class JanelaPrincipal(QMainWindow):
             return max(minimo, min(maximo, int(self.preferencias.get(chave, padrao))))
         except (ValueError, TypeError):
             return padrao
+
+    def seletor_microfone(self):
+        seletor = QComboBox()
+        seletor.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        seletor.setMinimumContentsLength(32)
+        try:
+            entradas = self.escuta.dispositivos()
+        except Exception:
+            logger.exception("Falha ao listar dispositivos de entrada")
+            entradas = []
+        try:
+            indice = self.escuta.indice_padrao()
+        except Exception:
+            indice = None
+        padrao = next((e.rotulo for e in entradas if e.indice == indice), "indisponível")
+        seletor.addItem(f"Padrão do Windows · {padrao}", "")
+        for entrada in entradas:
+            seletor.addItem(entrada.rotulo, entrada.chave)
+        salvo = self.preferencias.get("microfone", "")
+        indice = seletor.findData(salvo)
+        if indice < 0:
+            seletor.addItem(f"Entrada salva indisponível · {salvo}", salvo)
+            indice = seletor.count() - 1
+        seletor.setCurrentIndex(indice)
+        return seletor
+
+    def testar_microfone(self, dispositivo):
+        if self.controles_teste is None:
+            return
+        botao, barra, status = self.controles_teste
+        if self.captura is not None:
+            if self.captura_teste:
+                self.cancelar_escuta()
+                status.setText("Interrompendo o teste…")
+            else:
+                status.setText("Aguarde a captura anterior terminar.")
+            return
+        if self.falas_pendentes or monotonic() < self.escuta_liberada_em:
+            status.setText("Aguarde o fim da reprodução para testar.")
+            return
+        barra.setValue(0)
+        status.setText("Calibrando… aguarde o indicador mudar para “Aguardando fala”.")
+        botao.setText("Parar teste")
+        self.iniciar_captura(dispositivo, teste=True, recalibrar=True)
 
     def abrir_configuracoes(self):
         painel = QDialog(self)
@@ -514,6 +798,15 @@ class JanelaPrincipal(QMainWindow):
             )
         privacidade = QLabel("No modo Edge, o texto falado é enviado à Microsoft. Use SAPI para síntese local.")
         privacidade.setWordWrap(True)
+        microfone = self.seletor_microfone()
+        botao_teste = QPushButton("Testar microfone")
+        botao_teste.clicked.connect(lambda: self.testar_microfone(microfone.currentData()))
+        intensidade = QProgressBar()
+        intensidade.setValue(0)
+        intensidade.setFormat("Aguardando teste")
+        status_teste = QLabel("O teste envia sua frase ao Google para transcrição. Nenhum comando é executado.")
+        status_teste.setTextFormat(Qt.TextFormat.PlainText)
+        status_teste.setWordWrap(True)
         formulario.addRow("Nome", nome)
         formulario.addRow("Forma de tratamento", tratamento)
         formulario.addRow(voz_ativa)
@@ -524,6 +817,9 @@ class JanelaPrincipal(QMainWindow):
         formulario.addRow("Ritmo neural", ritmo)
         formulario.addRow("Tonalidade neural", tom)
         formulario.addRow("Velocidade SAPI", velocidade)
+        formulario.addRow("Entrada de áudio", microfone)
+        formulario.addRow(botao_teste, intensidade)
+        formulario.addRow(status_teste)
         botoes = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
         botoes.button(QDialogButtonBox.StandardButton.Save).setText("Salvar")
         botoes.button(QDialogButtonBox.StandardButton.Cancel).setText("Cancelar")
@@ -531,14 +827,21 @@ class JanelaPrincipal(QMainWindow):
         botoes.rejected.connect(painel.reject)
         formulario.addRow(botoes)
         with self.pausar_escuta_para_dialogo():
-            if painel.exec() != QDialog.DialogCode.Accepted:
-                return
+            self.controles_teste = (botao_teste, intensidade, status_teste)
+            try:
+                if painel.exec() != QDialog.DialogCode.Accepted:
+                    return
+            finally:
+                if self.captura_teste:
+                    self.cancelar_escuta()
+                self.controles_teste = None
         valores = {
             "nome": nome.text().strip(), "voz_ativa": str(int(voz_ativa.isChecked())),
             "volume": str(volume.value()), "velocidade": str(velocidade.value()),
             "tratamento": tratamento_preferido({"tratamento": tratamento.text()}),
             "motor_voz": motor.currentData(),
             "ritmo_neural": str(ritmo.value()), "tom_neural": str(tom.value()),
+            "microfone": microfone.currentData(),
         }
         try:
             self.inteligencia.memoria.salvar_configuracoes(valores)
@@ -546,7 +849,13 @@ class JanelaPrincipal(QMainWindow):
             logger.exception("Falha ao salvar configurações")
             QMessageBox.warning(self, "Configurações", "Não foi possível salvar as configurações.")
             return
+        if valores["microfone"] != self.preferencias.get("microfone", ""):
+            self.recalibrar_microfone = True
+            self.proxima_tentativa_google = 0
+            self.google_indisponivel = False
+            self.botao_microfone.setToolTip(microfone.currentText())
         self.preferencias.update(valores)
+        self.atualizar_estado()
 
     def nome_usuario(self):
         try:
@@ -588,7 +897,7 @@ class JanelaPrincipal(QMainWindow):
         with self.pausar_escuta_para_dialogo():
             QMessageBox.about(
                 self, "Sobre o ÁTRIOS",
-                f"ÁTRIOS {QApplication.applicationVersion() or '1.0.2'}\n"
+                f"ÁTRIOS {QApplication.applicationVersion() or '1.0.3'}\n"
                 "Assistente pessoal para Windows desenvolvido como projeto acadêmico.\n\n"
                 "Interface PySide6 · Ollama (llama3.2:3b) · Memória SQLite",
             )
@@ -609,15 +918,17 @@ class JanelaPrincipal(QMainWindow):
     @Slot(str)
     def finalizar_fala(self, erro):
         self.falas_pendentes -= 1
+        # Dá tempo para o som residual dos alto-falantes desaparecer.
+        self.escuta_liberada_em = monotonic() + PAUSA_APOS_VOZ
         if erro:
             self.adicionar_conversa("ÁTRIOS", erro)
+        self.concluir_interacao_voz()
         self.atualizar_estado()
 
     def enviar_mensagem(self):
         mensagem = self.entrada.text().strip()
         if mensagem and not self.processando and not self.dialogo_ativo:
             self.entrada.clear()
-            self.aguardando_comando = False
             self.tratar_mensagem(mensagem)
 
     @staticmethod
@@ -727,7 +1038,6 @@ class JanelaPrincipal(QMainWindow):
         elif normalizado == "tudo bem":
             resposta = f"Estou à disposição, {self.tratamento()}. O painel mostra as leituras atuais."
         else:
-            self.cancelar_escuta()
             self.definir_processamento(True)
             self.atualizar_estado()
             self.timer_resultados.start()
@@ -784,7 +1094,7 @@ class JanelaPrincipal(QMainWindow):
                 logger.exception("Falha ao limpar o histórico")
                 self.adicionar_conversa("ÁTRIOS", "Não consegui limpar o histórico. Tente novamente.")
                 return
-            self.aguardando_comando = False
+            self.encerrar_conversa()
             self.conversa.clear()
             self.adicionar_conversa("ÁTRIOS", "Histórico limpo.")
 
@@ -801,14 +1111,18 @@ class JanelaPrincipal(QMainWindow):
     def exibir_resposta_ia(self, resposta):
         self.definir_processamento(False)
         self.entrada.setFocus()
+        self.registrar_tempo_resposta()
         self.exibir_resposta(resposta, markdown=True)
+        self.concluir_interacao_voz()
+        self.despachar_comando_em_espera()
         self.verificar_ollama()
 
     @Slot()
     def entregar_resultados(self):
         sinais = {
             "ollama": self.estado_ollama, "microfone": self.comando_voz,
-            "voz": self.fim_fala, "ia": self.resposta_ia,
+            "voz": self.fim_fala, "ia": self.resposta_ia, "nivel": self.nivel_voz,
+            "fim_captura": self.captura_encerrada,
         }
         try:
             while not self.encerrando.is_set():
@@ -832,6 +1146,7 @@ class JanelaPrincipal(QMainWindow):
             self.encerrando.set()
             self.timer.stop()
             self.timer_ollama.stop()
+            self.timer_conversa.stop()
             self.timer_lembretes.stop()
             self.timer_resultados.stop()
             self.nucleo.timer.stop()

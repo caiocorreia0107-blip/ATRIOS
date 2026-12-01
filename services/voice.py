@@ -23,8 +23,8 @@ class VozAtrios:
         self.thread.start()
 
     def falar(self, mensagem, ao_terminar, *, volume=1.0, velocidade=165,
-              modo="edge", voz=VOZ_NEURAL, ritmo=-8, tom=-15):
-        self.fila.put((mensagem, ao_terminar, volume, velocidade, modo, voz, ritmo, tom))
+              modo="edge", voz=VOZ_NEURAL, ritmo=-8, tom=-15, captura_finalizada=None):
+        self.fila.put((mensagem, ao_terminar, volume, velocidade, modo, voz, ritmo, tom, captura_finalizada))
 
     def fechar(self, despedida=None):
         if self.encerrando.is_set():
@@ -43,9 +43,14 @@ class VozAtrios:
                 item = self.fila.get()
                 if item is None or self.encerrando.is_set():
                     break
-                mensagem, ao_terminar, volume, velocidade, modo, voz, ritmo, tom = item
+                mensagem, ao_terminar, volume, velocidade, modo, voz, ritmo, tom, captura = item
                 erro = ""
                 try:
+                    if captura is not None:
+                        while not captura.wait(0.03) and not self.encerrando.is_set():
+                            pass
+                        if self.encerrando.is_set():
+                            break
                     if volume <= 0:
                         ao_terminar(erro)
                         continue

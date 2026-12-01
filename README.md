@@ -1,4 +1,4 @@
-# ÁTRIOS 1.0.2
+# ÁTRIOS 1.0.3
 
 O ÁTRIOS é um assistente pessoal acadêmico para Windows. Combina comandos locais, organização pessoal e conversas com IA em uma interface PySide6 que aceita texto e voz. Comandos autorizados, tarefas e lembretes funcionam sem o Ollama. Perguntas abertas usam o modelo local `llama3.2:3b`.
 
@@ -21,7 +21,7 @@ A interface encaminha os comandos conhecidos aos módulos locais e envia pergunt
 
 ## Executar no Windows
 
-Para usar a versão 1.0.2, extraia `ATRIOS-1.0.2-Windows.zip` e abra `ATRIOS\ATRIOS.exe` em uma pasta com permissão de escrita, mantendo a pasta `_internal`. O pacote `ATRIOS-1.0.2-Codigo-Fonte.zip` contém o código, a documentação e os scripts de instalação.
+Para usar a versão 1.0.3, extraia `ATRIOS-1.0.3-Windows.zip` e abra `ATRIOS\ATRIOS.exe` em uma pasta com permissão de escrita, mantendo a pasta `_internal`. O pacote `ATRIOS-1.0.3-Codigo-Fonte.zip` contém o código, a documentação e os scripts de instalação.
 
 Instale o Python 3.14 com o inicializador `py` e o [Ollama para Windows](https://ollama.com/download/windows). Dê dois cliques em `INSTALAR_ATRIOS.bat` para preparar o ambiente e baixar o modelo. Depois, abra pelo `INICIAR_ATRIOS.bat`.
 
@@ -42,6 +42,9 @@ Se já tiver o ambiente `venv`, reaproveite-o. O Ollama precisa estar em execuç
 
 - Digite uma pergunta e pressione **Enter** ou clique em **Enviar**. Perguntas como “Quantas horas são?”, “Qual a data de hoje?” e “Que dia é hoje?” consultam diretamente o relógio do Windows. Funcionam sem o Ollama.
 - Clique em **Microfone** e diga **“Átrios, que horas são?”**. Também é possível dizer apenas **“Átrios”** e aguardar a confirmação antes de falar.
+- Em **Configurações**, escolha a entrada de áudio ou mantenha **Padrão do Windows**. Clique em **Testar microfone**, aguarde o fim da calibração e fale uma frase. A barra mostra a intensidade, e o teste exibe a transcrição sem executar comandos.
+- Na escuta normal, o ÁTRIOS calibra o ruído ao ligar ou trocar de entrada, ajusta a sensibilidade entre falas e aguarda 750 ms de silêncio para encerrar uma frase. O limite por frase é de 25 segundos. A captura permanece aberta enquanto espera e enquanto o Google ou o Ollama processa. O microfone pausa durante a síntese e retoma após 400 ms, reutilizando a calibração.
+- Depois de uma interação por voz, o indicador **Escutando · conversa contínua** sinaliza que você tem cerca de 30 segundos para falar sem repetir “Átrios”. A última transcrição aparece acima do chat. Passe o mouse sobre ela para ver os tempos medidos por etapa.
 - Os indicadores mostram quando o microfone está escutando, quando o ÁTRIOS está processando uma pergunta ou falando e se o Ollama está disponível. O estado **Modelo ausente** indica que o serviço responde, mas ainda precisa do `llama3.2:3b`.
 - O painel mostra data, hora, CPU, RAM e armazenamento. O núcleo geométrico reage à espera, à escuta, ao processamento e à fala. Em janelas estreitas, o painel e o chat se empilham.
 - O chat marca a hora das mensagens e formata o Markdown do Ollama, incluindo listas, negrito e código. Os novos registros do histórico incluem data e hora. Registros de versões anteriores aparecem com o conteúdo original.
@@ -106,10 +109,10 @@ Distribua a pasta inteira `dist\ATRIOS`, incluindo `_internal`, e abra `ATRIOS.e
 O executável guarda `atrios.db` ao lado de `ATRIOS.exe`. Na versão em código-fonte, o banco fica na raiz do projeto.
 
 1. Feche as duas versões e faça uma cópia de segurança do banco da versão anterior.
-2. Extraia a versão 1.0.2 em uma pasta separada. Antes de abri-la, copie o banco antigo para a pasta que contém o novo executável, ou para a raiz da nova cópia do código-fonte.
-3. Abra a 1.0.2 e confira o histórico, as tarefas e as preferências. Se a pasta de destino já tiver um banco com dados, preserve os dois arquivos antes de substituir qualquer um.
+2. Extraia a versão 1.0.3 em uma pasta separada. Antes de abri-la, copie o banco antigo para a pasta que contém o novo executável, ou para a raiz da nova cópia do código-fonte.
+3. Abra a 1.0.3 e confira o histórico, as tarefas e as preferências. Se a pasta de destino já tiver um banco com dados, preserve os dois arquivos antes de substituir qualquer um.
 
-A versão 1.0.2 reutiliza o esquema SQLite anterior e grava as novas preferências nas mesmas tabelas. Os ZIPs oficiais vêm sem banco.
+A versão 1.0.3 reutiliza o esquema SQLite anterior e grava a entrada de áudio selecionada nas mesmas tabelas de preferências. Os ZIPs oficiais vêm sem banco.
 
 Para verificar a inicialização do pacote, execute `Start-Process .\dist\ATRIOS\ATRIOS.exe -ArgumentList "--verificar-inicializacao" -Wait -PassThru` no PowerShell. O ÁTRIOS abre e fecha sozinho. O código de saída é `0` quando a inicialização e o encerramento são concluídos.
 

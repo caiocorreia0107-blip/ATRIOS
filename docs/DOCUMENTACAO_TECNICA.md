@@ -1,4 +1,4 @@
-# Documentação técnica do ÁTRIOS 1.0.2
+# Documentação técnica do ÁTRIOS 1.0.3
 
 O ÁTRIOS é um assistente pessoal de desktop para Windows. Recebe texto e áudio, atende operações locais por regras explícitas e encaminha perguntas abertas a um modelo de linguagem executado no computador.
 

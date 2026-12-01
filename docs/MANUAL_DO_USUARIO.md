@@ -2,7 +2,7 @@
 
 ## Instalar e abrir
 
-**Pacote Windows.** Extraia `ATRIOS-1.0.2-Windows.zip` para uma pasta gravável. Abra `ATRIOS.exe` dentro de `ATRIOS` e mantenha a pasta `_internal` com o executável. Para transferir seus dados de outra versão, siga o [procedimento de atualização](../README.md#atualizar-sem-perder-os-dados) antes da primeira abertura.
+**Pacote Windows.** Extraia `ATRIOS-1.0.3-Windows.zip` para uma pasta gravável. Abra `ATRIOS.exe` dentro de `ATRIOS` e mantenha a pasta `_internal` com o executável. Para transferir seus dados de outra versão, siga o [procedimento de atualização](../README.md#atualizar-sem-perder-os-dados) antes da primeira abertura.
 
 **Código-fonte.** Com Python 3.14 instalado, execute `INSTALAR_ATRIOS.bat` e depois `INICIAR_ATRIOS.bat`.
 
@@ -11,6 +11,16 @@ Para usar a IA, instale e abra o Ollama. No terminal, execute `ollama pull llama
 ## Digitar ou falar
 
 No chat, digite a mensagem e pressione **Enter** ou clique em **Enviar**. Para falar, ative **Microfone** e diga **“Átrios, que horas são?”**. Também é possível dizer apenas **“Átrios”**, aguardar a confirmação e então falar o comando. O áudio capturado enquanto o microfone está ativo é enviado ao serviço Google para transcrição.
+
+Se o reconhecimento estiver impreciso, abra **Configurações → Entrada de áudio**. O nome da entrada inclui a interface do Windows, como MME ou WASAPI. Selecione a entrada desejada, clique em **Testar microfone** e aguarde o indicador **Aguardando fala** antes de falar. Se a barra se mover, mas a frase estiver incorreta, compare o teste em outra entrada. Salve a seleção que funcionou melhor. Se uma entrada recém-conectada não aparecer, reabra o aplicativo.
+
+O teste mostra a transcrição sem executar comandos. Na escuta normal, a última frase reconhecida aparece acima do chat. Se o Google ficar indisponível, o ÁTRIOS mostra o aviso e aguarda antes de tentar novamente. Os comandos escritos continuam disponíveis.
+
+### Conversa contínua
+
+Depois da resposta a uma interação por voz, aguarde **Escutando · conversa contínua**. Faça a próxima pergunta em até 30 segundos sem repetir “Átrios”. Quando o indicador voltar a **Escutando · diga Átrios**, use a palavra de ativação novamente. Em **Falando**, o microfone fica fechado até 400 ms após o fim da voz.
+
+O áudio continua sendo capturado durante a transcrição e o processamento. Um comando já reconhecido pode aguardar a resposta anterior. Use o indicador como referência para ditar novos comandos. O silêncio final é de 750 ms, com limite de 25 segundos por frase. Passe o mouse sobre a prévia do reconhecimento para ver os tempos de captura, transcrição, ativação e obtenção da resposta. O tempo de resposta exclui a síntese de voz.
 
 | Texto no chat | Exemplo por voz | Resultado |
 | --- | --- | --- |
